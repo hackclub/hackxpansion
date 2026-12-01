@@ -88,6 +88,9 @@ pub async fn app_core_task(
     adc::init_adc(remaining_peris.adc, remaining_peris.adc_temp);
     defmt::info!("app_core: internal ADC initialized");
 
+    defmt::info!("app_core: initializing persistent storage");
+    xpanse_api::storage::init_storage(remaining_peris.flash);
+
     defmt::info!("app_core: creating bus allocator");
     let mut bus_allocator = BusAllocator::new(
         None,

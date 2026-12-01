@@ -84,6 +84,8 @@ embedded-hal-async = "1.0"
 embedded-hal-bus = { version = "0.3", features = ["async"] }
 embedded-io-async = { version = "0.7.0", features = ["defmt"] }
 embedded-storage = { version = "0.3" }
+embedded-storage-async = "0.4"
+sequential-storage = { version = "8", features = ["defmt"] }
 embedded-alloc = "0.7.0"
 static_cell = "2.1"
 portable-atomic = { version = "1.5", features = ["critical-section"] }
@@ -114,3 +116,8 @@ neon-beat = { path = "./apps/neon-beat/" }
 snake-game = { path = "./apps/snake-game/" }
 nes-emulator = { path = "./apps/nes-emulator/" }
 flappy-bird = { path = "./apps/flappy-bird/" }
+
+[patch.crates-io]
+# Build every crate (including drivers and apps from crates.io) against the
+# local xpanse-api, so new platform APIs are usable before they are published.
+xpanse-api = { path = "./xpanse-api" }

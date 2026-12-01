@@ -1,10 +1,13 @@
 MEMORY {
     /*
-     * The RP2350 has either external or internal flash.
+     * The RP2354B has 2 MiB of internal flash.
      *
-     * 2 MiB is a safe default here, although a Pico 2 has 4 MiB.
+     * The last 32 KiB are reserved for persistent app storage
+     * (xpanse_api::storage::STORAGE_SIZE), so the program may only use the
+     * first 2016 KiB. Keep these two values in sync.
      */
-    FLASH : ORIGIN = 0x10000000, LENGTH = 2048K
+    FLASH : ORIGIN = 0x10000000, LENGTH = 2048K - 32K
+    STORAGE : ORIGIN = 0x10000000 + 2048K - 32K, LENGTH = 32K
     /*
      * RAM consists of 8 banks, SRAM0-SRAM7, with a striped mapping.
      * This is usually good for performance, as it distributes load on

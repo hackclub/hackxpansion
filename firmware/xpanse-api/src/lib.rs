@@ -52,3 +52,4 @@ pub mod gpio_bank;
 pub mod interfaces;
 pub mod metadata;
 pub mod registry;
+pub mod storage;

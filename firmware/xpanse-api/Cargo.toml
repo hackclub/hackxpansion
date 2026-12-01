@@ -24,3 +24,5 @@ embedded-io-async = { workspace = true }
 static_cell = { workspace = true }
 libm = { workspace = true }
 slint = { workspace = true }
+embedded-storage-async = { workspace = true }
+sequential-storage = { workspace = true }
