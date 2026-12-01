@@ -7,7 +7,9 @@
 //! keys.
 //!
 //! Every handle has its own namespace, so two apps can use the same key
-//! without overwriting each other's data. Values are stored with
+//! without overwriting each other's data. Apps that want to share data, such
+//! as a common setting or a message for another app, use the shared namespace
+//! from [`Storage::shared`] instead. Values are stored with
 //! [`sequential_storage`], which spreads writes across the reserved flash
 //! pages for wear leveling and survives power loss during a write.
 //!
@@ -64,6 +66,9 @@ pub const STORAGE_SIZE: usize = 32 * 1024;
 
 /// Flash offset (from the start of flash) where the storage region begins.
 pub const STORAGE_OFFSET: usize = FLASH_SIZE - STORAGE_SIZE;
+
+/// Namespace id of [`Storage::shared`]. Named namespaces never hash to it.
+const SHARED_NAMESPACE: u32 = 0;
 
 /// Largest value, in bytes, that can be stored under a single key.
 pub const MAX_VALUE_LEN: usize = 1024;
@@ -144,8 +149,32 @@ impl Storage {
     /// Use a name that is unique to your app or driver, such as your crate
     /// name.
     pub const fn new(namespace: &str) -> Self {
+        let namespace = match fnv1a(namespace.as_bytes()) {
+            // Keep named namespaces out of the shared one.
+            SHARED_NAMESPACE => SHARED_NAMESPACE.wrapping_sub(1),
+            hash => hash,
+        };
+        Self { namespace }
+    }
+
+    /// Creates a handle to the shared namespace, which every app and driver
+    /// can read and write.
+    ///
+    /// Use it for data that several apps should see, such as a console-wide
+    /// setting, or to pass data from one app to another. Pick descriptive key
+    /// names, since every user of the shared namespace sees the same keys.
+    ///
+    /// ```ignore
+    /// // App A
+    /// Storage::shared().write("player-name", b"Ferris").await?;
+    ///
+    /// // App B
+    /// let mut name = [0u8; 32];
+    /// let len = Storage::shared().read("player-name", &mut name).await?;
+    /// ```
+    pub const fn shared() -> Self {
         Self {
-            namespace: fnv1a(namespace.as_bytes()),
+            namespace: SHARED_NAMESPACE,
         }
     }
 
