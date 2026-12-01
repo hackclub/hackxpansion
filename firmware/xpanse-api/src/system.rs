@@ -1,0 +1,43 @@
+//! Console-wide system control.
+
+use embassy_rp::pac;
+
+/// Resets the whole console, as if it had been power cycled.
+///
+/// The firmware boots again from scratch: modules are detected, drivers are
+/// loaded and the app picker is shown. Anything kept only in RAM is lost,
+/// including the current screen brightness. Data written with
+/// [`crate::storage`] is kept.
+///
+/// Can be called from either core. This function never returns.
+///
+/// # Example
+///
+/// ```ignore
+/// use xpanse_api::system;
+///
+/// // Restart after the user changed a setting that is only read at boot.
+/// system::reset();
+/// ```
+pub fn reset() -> ! {
+    defmt::info!("system: resetting console");
+
+    // Let the watchdog reset everything except the oscillators (ROSC, XOSC),
+    // the same selection the Pico SDK and embassy use for a full reboot.
+    pac::PSM
+        .wdsel()
+        .write_value(pac::psm::regs::Wdsel(0x0001_ffff & !(1 << 0) & !(1 << 1)));
+    let watchdog = pac::WATCHDOG;
+    watchdog.ctrl().modify(|w| {
+        // Reset even while a debugger is attached.
+        w.set_pause_dbg0(false);
+        w.set_pause_dbg1(false);
+        w.set_pause_jtag(false);
+        w.set_enable(true);
+    });
+    watchdog.ctrl().modify(|w| w.set_trigger(true));
+
+    loop {
+        core::hint::spin_loop();
+    }
+}

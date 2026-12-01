@@ -47,6 +47,7 @@
 		{ title: 'PWM', href: '/home/docs/detailed/pwm', indent: true },
 		{ title: 'Backlight', href: '/home/docs/detailed/backlight', indent: true },
 		{ title: 'Persistent Storage', href: '/home/docs/detailed/persistent-storage', indent: true },
+		{ title: 'Reset', href: '/home/docs/detailed/reset', indent: true },
 		{ title: 'Shipping', href: '/home/docs/shipping', indent: false },
 		{ title: 'Design', href: '/home/docs/shipping/design', indent: true },
 		{ title: 'Build', href: '/home/docs/shipping/build', indent: true },
