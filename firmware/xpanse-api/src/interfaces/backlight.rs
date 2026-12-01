@@ -1,9 +1,11 @@
 //! Display backlight brightness.
 //!
-//! Any app can change the screen brightness with [`set_brightness`]. The
+//! Any app can change the screen brightness with
+//! [`set_brightness`](crate::interfaces::backlight::set_brightness). The
 //! level is kept in RAM, so it stays in effect after the app exits and while
 //! other apps run, until it is changed again or the console loses power. After
-//! a power cycle or reset the brightness returns to [`DEFAULT_BRIGHTNESS`].
+//! a power cycle or reset the brightness returns to
+//! [`DEFAULT_BRIGHTNESS`](crate::interfaces::backlight::DEFAULT_BRIGHTNESS).
 //!
 //! Levels are perceptual: the platform applies a gamma curve, so a level of
 //! 128 looks roughly half as bright as 255.

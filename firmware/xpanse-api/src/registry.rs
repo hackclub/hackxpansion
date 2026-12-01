@@ -270,10 +270,14 @@ impl Registry {
     ///
     /// The identity prevents a lease from accidentally being returned to a
     /// different registry.
+    // `fetch_update` is deprecated in favor of `try_update`, but `try_update`
+    // needs Rust 1.95. Keep `fetch_update` so apps and drivers still build on
+    // older toolchains.
+    #[allow(deprecated)]
     pub fn new() -> Self {
         Self {
             id: NEXT_REGISTRY_ID
-                .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
                 .expect("registry id counter overflowed"),
             groups: Vec::new(),
             next_registry_allocated_id: 0,
