@@ -273,7 +273,7 @@ impl Registry {
     pub fn new() -> Self {
         Self {
             id: NEXT_REGISTRY_ID
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
                 .expect("registry id counter overflowed"),
             groups: Vec::new(),
             next_registry_allocated_id: 0,
