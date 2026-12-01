@@ -57,11 +57,13 @@ fn main() -> ! {
             let executor1 = EXECUTOR1.init(Executor::new());
             executor1.run(|spawner| {
                 spawner.spawn(unwrap!(app_core_task(
+                    spawner,
                     r.gpio_bank_0,
                     r.gpio_bank_1,
                     r.gpio_bank_2,
                     r.gpio_bank_3,
                     r.i2c_pins,
+                    r.backlight,
                     r.remaining_peris
                 )))
             });

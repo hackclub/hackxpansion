@@ -496,14 +496,38 @@ impl PioManager {
     /// reserves the selected block's full instruction memory for the rest of
     /// the boot.
     pub fn request_pio(&mut self, pins: &[&dyn PioProgramPin]) -> Option<PioAccess<'_>> {
+        self.request_pio_sized(pins, 32)
+    }
+
+    /// Like [`Self::request_pio`], but only reserves `instructions` slots of
+    /// the block's instruction memory, so the rest of the block stays
+    /// available to other buses and programs.
+    ///
+    /// The caller must not load more than `instructions` instructions into the
+    /// returned `Common`.
+    ///
+    /// # Returns
+    ///
+    /// Returns `None` if `pins` is empty, if `instructions` is 0 or more than
+    /// 32, if the pins cannot all fit in either GPIO window (0-31 or 16-47), or
+    /// if no PIO block has both a free state machine and enough free
+    /// instruction slots.
+    pub fn request_pio_sized(
+        &mut self,
+        pins: &[&dyn PioProgramPin],
+        instructions: u8,
+    ) -> Option<PioAccess<'_>> {
+        if instructions == 0 || instructions > 32 {
+            return None;
+        }
         let gpio_base_high =
             gpio_base_for_pin_numbers(pins.iter().map(|pin| pin.pio_pin_number()))?;
-        let (block, sm) = self.find_free_sm(gpio_base_high, 32)?;
+        let (block, sm) = self.find_free_sm(gpio_base_high, instructions)?;
         match block {
             PioBlock::Block0 => {
                 let slot = self.pio0.as_mut()?;
                 let sm = slot.take_any_sm(sm)?;
-                slot.reserve(gpio_base_high, 32);
+                slot.reserve(gpio_base_high, instructions);
                 Some(PioAccess::Block0 {
                     common: &mut slot.common,
                     sm,
@@ -512,7 +536,7 @@ impl PioManager {
             PioBlock::Block1 => {
                 let slot = self.pio1.as_mut()?;
                 let sm = slot.take_any_sm(sm)?;
-                slot.reserve(gpio_base_high, 32);
+                slot.reserve(gpio_base_high, instructions);
                 Some(PioAccess::Block1 {
                     common: &mut slot.common,
                     sm,
@@ -521,7 +545,7 @@ impl PioManager {
             PioBlock::Block2 => {
                 let slot = self.pio2.as_mut()?;
                 let sm = slot.take_any_sm(sm)?;
-                slot.reserve(gpio_base_high, 32);
+                slot.reserve(gpio_base_high, instructions);
                 Some(PioAccess::Block2 {
                     common: &mut slot.common,
                     sm,

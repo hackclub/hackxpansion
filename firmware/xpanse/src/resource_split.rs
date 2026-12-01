@@ -69,7 +69,9 @@ assign_resources! {
         rst: PIN_5,
         cs: PIN_38,
         dc: PIN_25,
-        backlight:PIN_31
+    },
+    backlight: BacklightPeris{
+        pin: PIN_31,
     },
     i2c_pins: I2cPinPeris{
         scl: PIN_15,

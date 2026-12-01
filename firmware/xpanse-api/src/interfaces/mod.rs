@@ -5,6 +5,8 @@
 
 /// Shared RP235x ADC service.
 pub mod adc;
+/// Display backlight brightness.
+pub mod backlight;
 /// Active-low button capabilities and role markers.
 pub mod buttons;
 /// GPIO LED output capabilities and role markers.

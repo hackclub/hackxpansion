@@ -4,7 +4,6 @@ use alloc::{boxed::Box, rc::Rc};
 use core::future::Future;
 
 use embassy_futures::select::{Either, select as select_future};
-use embassy_rp::gpio::{Level, Output};
 use embassy_time::{Duration, Instant, Timer};
 use embedded_graphics::{
     draw_target::DrawTarget,
@@ -39,7 +38,6 @@ pub async fn ui_core_task(display_peris: DisplayPeris) {
     defmt::info!("ui_core: task started on core 0");
     defmt::info!("ui_core: initializing display");
 
-    let mut backlight = Output::new(display_peris.backlight, Level::Low);
     let driver_buffer = DRIVER_BUFFER.init([0_u8; 512]);
     let mut disp = match init_display(
         display_peris.spi,
@@ -56,8 +54,9 @@ pub async fn ui_core_task(display_peris: DisplayPeris) {
             return;
         }
     };
-    backlight.set_high();
-    defmt::info!("ui_core: display initialized, backlight enabled");
+    // The backlight is driven from core 1 once the drivers have loaded, see
+    // `crate::backlight`.
+    defmt::info!("ui_core: display initialized");
 
     defmt::info!("ui_core: initializing Slint platform");
     let window = MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer);

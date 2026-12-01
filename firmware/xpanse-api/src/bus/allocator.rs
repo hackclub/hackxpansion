@@ -1050,4 +1050,25 @@ impl BusAllocator {
     ) -> Option<crate::bus::pio::PioAccess<'_>> {
         self.pio_manager.request_pio(pins)
     }
+
+    /// Like [`Self::request_pio`], but only reserves `instructions` slots of
+    /// the selected block's 32-instruction memory. Use this for small
+    /// programs so the rest of the block stays available to other buses.
+    ///
+    /// The caller must not load more than `instructions` instructions into the
+    /// returned `Common`.
+    ///
+    /// # Returns
+    ///
+    /// Returns `None` if `pins` is empty, if `instructions` is 0 or more than
+    /// 32, if the pins cannot all fit in either GPIO window (0-31 or 16-47), or
+    /// if no PIO block has both a free state machine and enough free
+    /// instruction slots.
+    pub fn request_pio_sized(
+        &mut self,
+        pins: &[&dyn PioProgramPin],
+        instructions: u8,
+    ) -> Option<crate::bus::pio::PioAccess<'_>> {
+        self.pio_manager.request_pio_sized(pins, instructions)
+    }
 }

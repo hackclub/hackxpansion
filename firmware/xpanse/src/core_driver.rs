@@ -1,6 +1,7 @@
 use xpanse_api::gpio_bank::GpioBank;
 use xpanse_api::registry::Registry;
 
+use crate::backlight::{Backlight, backlight_task};
 use crate::load_driver::load_driver_pair;
 use crate::{adc::init_adc, adc_mapping, resource_split::*};
 use xpanse_api::bus::allocator::BusAllocator;
@@ -8,6 +9,7 @@ use xpanse_api::interfaces::adc;
 use xpanse_api::interfaces::usb::UsbPeripheral;
 use xpanse_api::metadata::{ModuleID, ModuleSlot};
 
+use embassy_executor::Spawner;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, Timer, with_timeout};
 
@@ -41,11 +43,13 @@ pub async fn take_registry() -> Registry {
 
 #[embassy_executor::task]
 pub async fn app_core_task(
+    spawner: Spawner,
     gpio_bank_0: GpioBankPeris0,
     gpio_bank_1: GpioBankPeris1,
     gpio_bank_2: GpioBankPeris2,
     gpio_bank_3: GpioBankPeris3,
     mut i2c_pins: I2cPinPeris,
+    backlight_peris: BacklightPeris,
     remaining_peris: RemainingPeris,
 ) {
     defmt::info!("app_core: started on core 1");
@@ -145,7 +149,14 @@ pub async fn app_core_task(
     )
     .await;
 
-    defmt::info!("app_core: drivers loaded, handing registry to core 0");
+    defmt::info!("app_core: drivers loaded, starting backlight");
+    let backlight = Backlight::new(backlight_peris.pin, &mut bus_allocator);
+    match backlight_task(backlight) {
+        Ok(token) => spawner.spawn(token),
+        Err(error) => defmt::error!("app_core: failed to spawn backlight task: {:?}", error),
+    }
+
+    defmt::info!("app_core: handing registry to core 0");
     REGISTRY_HANDOFF.signal(registry);
 }
 
