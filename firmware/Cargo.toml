@@ -116,8 +116,7 @@ neon-beat = { path = "./apps/neon-beat/" }
 snake-game = { path = "./apps/snake-game/" }
 nes-emulator = { path = "./apps/nes-emulator/" }
 flappy-bird = { path = "./apps/flappy-bird/" }
-# Out of tree, switch to the crates.io version once it is published.
-bad-apple-app = { path = "../../hackxpansion-bad-apple" }
+bad-apple-app = "0.1.0"
 
 [patch.crates-io]
 # Build every crate (including drivers and apps from crates.io) against the
