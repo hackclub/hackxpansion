@@ -191,6 +191,32 @@ impl Rgb565FrameSession<'_> {
             .lock(|pixels| pixels.borrow_mut()[index] = color);
     }
 
+    /// Runs `f` with mutable access to row `y` of the session (`width`
+    /// pixels) and returns its result, or `None` if `y` is outside the
+    /// session.
+    ///
+    /// Writing a whole row this way locks the buffer once instead of once per
+    /// pixel, which is much faster than calling [`Self::set_pixel`] in a loop.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// session.with_row_mut(10, |row| row.fill(Rgb565Pixel(0xffff)));
+    /// ```
+    pub fn with_row_mut<R>(&self, y: u16, f: impl FnOnce(&mut [Rgb565Pixel]) -> R) -> Option<R> {
+        if y >= self.frame.height {
+            return None;
+        }
+        let width = usize::from(self.frame.width);
+        let start = usize::from(y) * width;
+        Some(
+            self.link
+                .storage
+                .pixels
+                .lock(|pixels| f(&mut pixels.borrow_mut()[start..start + width])),
+        )
+    }
+
     /// Makes all pixel writes since the previous call available to the display task.
     ///
     /// The display task reads the frame's token (see [`PresentedFrame::token`])
