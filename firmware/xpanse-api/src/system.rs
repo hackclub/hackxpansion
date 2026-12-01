@@ -22,11 +22,14 @@ use embassy_rp::pac;
 pub fn reset() -> ! {
     defmt::info!("system: resetting console");
 
-    // Let the watchdog reset everything except the oscillators (ROSC, XOSC),
-    // the same selection the Pico SDK and embassy use for a full reboot.
-    pac::PSM
-        .wdsel()
-        .write_value(pac::psm::regs::Wdsel(0x0001_ffff & !(1 << 0) & !(1 << 1)));
+    // Let the watchdog reset every power domain except the oscillators, like
+    // the Pico SDK's `watchdog_reboot`. The RP2350 layout differs from the
+    // RP2040 one: bits 0..=24 are PROC_COLD, OTP, ROSC (2), XOSC (3), ...,
+    // XIP, SIO, ACCESSCTRL, PROC0, PROC1.
+    let mut wdsel = pac::psm::regs::Wdsel(0x01ff_ffff);
+    wdsel.set_rosc(false);
+    wdsel.set_xosc(false);
+    pac::PSM.wdsel().write_value(wdsel);
     let watchdog = pac::WATCHDOG;
     watchdog.ctrl().modify(|w| {
         // Reset even while a debugger is attached.
