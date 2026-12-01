@@ -69,6 +69,7 @@ assign_resources! {
         rst: PIN_5,
         cs: PIN_38,
         dc: PIN_25,
+        dma: DMA_CH15,
     },
     backlight: BacklightPeris{
         pin: PIN_31,
@@ -105,6 +106,5 @@ assign_resources! {
         dma_ch12: DMA_CH12,
         dma_ch13: DMA_CH13,
         dma_ch14: DMA_CH14,
-        dma_ch15: DMA_CH15,
     },
 }

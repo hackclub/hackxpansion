@@ -1,22 +1,16 @@
 extern crate alloc;
 
-use alloc::{boxed::Box, rc::Rc};
+use alloc::{boxed::Box, rc::Rc, vec::Vec};
 use core::future::Future;
 
 use embassy_futures::select::{Either, select as select_future};
 use embassy_time::{Duration, Instant, Timer};
-use embedded_graphics::{
-    draw_target::DrawTarget,
-    geometry::{Point, Size},
-    pixelcolor::{Rgb565, RgbColor, raw::RawU16},
-    primitives::Rectangle,
-};
 
 use crate::{
     app_loader::run_app,
     app_picker::{create_app_picker, pick_app},
     core_driver::take_registry,
-    display::{self, init_display},
+    display::{self, Lcd, init_display},
     resource_split::*,
 };
 use slint::platform::{
@@ -46,6 +40,7 @@ pub async fn ui_core_task(display_peris: DisplayPeris) {
         display_peris.rst.into(),
         display_peris.cs.into(),
         display_peris.dc.into(),
+        display_peris.dma,
         driver_buffer,
     ) {
         Ok(disp) => disp,
@@ -124,15 +119,13 @@ pub async fn ui_core_task(display_peris: DisplayPeris) {
     }
 }
 
-async fn drive_ui_until<D, F>(
+async fn drive_ui_until<F>(
     window: &MinimalSoftwareWindow,
-    disp: &mut D,
+    lcd: &mut Lcd,
     frame_display: &video::Rgb565FrameDisplay,
     future: F,
 ) -> F::Output
 where
-    D: DrawTarget<Color = Rgb565>,
-    D::Error: core::fmt::Debug,
     F: Future,
 {
     let ui_future = async {
@@ -141,11 +134,12 @@ where
         loop {
             render_ui(
                 window,
-                disp,
+                lcd,
                 frame_display,
                 &mut direct_frame_token,
                 &mut direct_frame_active,
-            );
+            )
+            .await;
             wait_for_next_ui_tick(window).await;
         }
     };
@@ -156,20 +150,22 @@ where
     }
 }
 
-fn render_ui<D>(
+/// Sends the current direct-video frame or the parts of the Slint UI that
+/// changed to the display. Transfers run with DMA; while this awaits them the
+/// app future keeps running.
+async fn render_ui(
     window: &MinimalSoftwareWindow,
-    disp: &mut D,
+    lcd: &mut Lcd,
     frame_display: &video::Rgb565FrameDisplay,
     direct_frame_token: &mut u64,
     direct_frame_active: &mut bool,
-) where
-    D: DrawTarget<Color = Rgb565>,
-    D::Error: core::fmt::Debug,
-{
+) {
     if let Some(frame) = frame_display.active_frame() {
         let token = frame.token();
         if token != *direct_frame_token {
-            render_direct_frame(disp, &frame, !*direct_frame_active);
+            render_direct_frame(lcd, &frame, !*direct_frame_active).await;
+            // A revision presented during the transfer has a newer token and
+            // is sent on the next tick.
             *direct_frame_token = token;
         }
         *direct_frame_active = true;
@@ -183,90 +179,61 @@ fn render_ui<D>(
     *direct_frame_token = 0;
     slint::platform::update_timers_and_animations();
 
+    // Render into the buffer and note which rows changed.
+    let mut dirty_rows: Vec<(u16, u16)> = Vec::new();
     window.draw_if_needed(|renderer| {
-        let draw_failed = frame_display
-            .with_buffer_mut(|display_buffer| {
-                let dirty_region = renderer.render(display_buffer, display::WIDTH as usize);
-
-                for (origin, size) in dirty_region.iter() {
-                    let x = origin.x as usize;
-                    let y = origin.y as usize;
-                    let width = size.width as usize;
-                    let height = size.height as usize;
-                    let pixels = (y..y + height).flat_map(|row| {
-                        let start = row * display::WIDTH as usize + x;
-                        display_buffer[start..start + width]
-                            .iter()
-                            .map(slint_rgb565_into_embedded_graphics)
-                    });
-
-                    if disp
-                        .fill_contiguous(
-                            &Rectangle {
-                                top_left: Point::new(origin.x, origin.y),
-                                size: Size::new(size.width, size.height),
-                            },
-                            pixels,
-                        )
-                        .is_err()
-                    {
-                        return true;
-                    }
-                }
-                false
-            })
-            .unwrap_or(false);
-
-        if draw_failed {
-            defmt::error!("ui_core: failed to draw display frame");
-            window.request_redraw();
-        }
+        frame_display.with_buffer_mut(|display_buffer| {
+            let dirty_region = renderer.render(display_buffer, display::WIDTH as usize);
+            for (origin, size) in dirty_region.iter() {
+                dirty_rows.push((origin.y as u16, size.height as u16));
+            }
+        });
     });
+    if dirty_rows.is_empty() {
+        return;
+    }
+
+    let Some(buffer) = frame_display.with_buffer_mut(|buffer| (buffer.as_ptr(), buffer.len()))
+    else {
+        return;
+    };
+    // SAFETY: the buffer is the 'static DISPLAY_BUFFER, and nothing renders
+    // into it again before this loop has finished sending.
+    let buffer: &'static [Rgb565Pixel] = unsafe { core::slice::from_raw_parts(buffer.0, buffer.1) };
+    let width = usize::from(display::WIDTH);
+    for (y, height) in dirty_rows {
+        // Whole rows are contiguous in the buffer, so each dirty rectangle
+        // is sent as the full-width rows it covers, in one transfer.
+        let start = usize::from(y) * width;
+        lcd.write_pixels(0, y, display::WIDTH, height, &buffer[start..])
+            .await;
+    }
 }
 
-fn render_direct_frame<D>(disp: &mut D, frame: &video::PresentedFrame, clear_background: bool)
-where
-    D: DrawTarget<Color = Rgb565>,
-    D::Error: core::fmt::Debug,
-{
-    let width = u32::from(frame.width());
-    let height = u32::from(frame.height());
-    if width > u32::from(display::WIDTH) || height > u32::from(display::HIGHT) {
+async fn render_direct_frame(lcd: &mut Lcd, frame: &video::PresentedFrame, clear_background: bool) {
+    let width = frame.width();
+    let height = frame.height();
+    if width > display::WIDTH || height > display::HIGHT {
         defmt::error!("ui_core: direct framebuffer is larger than the display");
         return;
     }
 
-    if clear_background
-        && disp
-            .fill_solid(
-                &Rectangle::new(
-                    Point::zero(),
-                    Size::new(u32::from(display::WIDTH), u32::from(display::HIGHT)),
-                ),
-                Rgb565::BLACK,
-            )
-            .is_err()
-    {
-        defmt::error!("ui_core: failed to clear direct framebuffer background");
-        return;
+    if clear_background {
+        lcd.fill(0, 0, display::WIDTH, display::HIGHT, 0).await;
     }
 
-    let origin = Point::new(
-        ((u32::from(display::WIDTH) - width) / 2) as i32,
-        ((u32::from(display::HIGHT) - height) / 2) as i32,
-    );
-    let draw_failed = frame.with_pixels(|pixels| {
-        disp.fill_contiguous(
-            &Rectangle::new(origin, Size::new(width, height)),
-            pixels
-                .iter()
-                .map(|pixel| Rgb565::from(RawU16::new(pixel.0))),
-        )
-        .is_err()
-    });
-    if draw_failed {
-        defmt::error!("ui_core: failed to draw direct framebuffer");
-    }
+    let (pixels, len) = frame.with_pixels(|pixels| (pixels.as_ptr(), pixels.len()));
+    // SAFETY: frames live in the 'static DISPLAY_BUFFER. The app may draw its
+    // next frame into it while this one is sent, which can tear but is safe.
+    let pixels: &'static [Rgb565Pixel] = unsafe { core::slice::from_raw_parts(pixels, len) };
+    lcd.write_pixels(
+        (display::WIDTH - width) / 2,
+        (display::HIGHT - height) / 2,
+        width,
+        height,
+        pixels,
+    )
+    .await;
 }
 
 async fn wait_for_next_ui_tick(window: &MinimalSoftwareWindow) {
@@ -280,10 +247,6 @@ async fn wait_for_next_ui_tick(window: &MinimalSoftwareWindow) {
     } else {
         Timer::after_millis(10).await;
     }
-}
-
-fn slint_rgb565_into_embedded_graphics(rgb: &Rgb565Pixel) -> Rgb565 {
-    Rgb565::from(RawU16::new(rgb.0))
 }
 
 struct XpansePlatform {

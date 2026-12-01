@@ -124,7 +124,8 @@ pub async fn app_core_task(
             ch12: Some(remaining_peris.dma_ch12),
             ch13: Some(remaining_peris.dma_ch13),
             ch14: Some(remaining_peris.dma_ch14),
-            ch15: Some(remaining_peris.dma_ch15),
+            // DMA_CH15 is reserved for the display.
+            ch15: None,
         },
         remaining_peris.pio0,
         remaining_peris.pio1,
