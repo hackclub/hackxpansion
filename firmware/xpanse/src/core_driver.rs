@@ -2,7 +2,7 @@ use xpanse_api::gpio_bank::GpioBank;
 use xpanse_api::registry::Registry;
 
 use crate::backlight::{Backlight, backlight_task};
-use crate::hotplug::module_hotplug_task;
+use crate::hotplug::{SLOTS, is_slot_enabled, module_hotplug_task};
 use crate::load_driver::load_driver_pair;
 use crate::{adc::init_adc, adc_mapping, resource_split::*};
 use xpanse_api::bus::allocator::BusAllocator;
@@ -79,11 +79,15 @@ pub async fn app_core_task(
 
         match module_adc {
             Some(mut module_adc) => {
-                let front_right = detect_module(&mut module_adc, ModuleSlot::FrontRight).await;
-                let front_left = detect_module(&mut module_adc, ModuleSlot::FrontLeft).await;
-                let back_right = detect_module(&mut module_adc, ModuleSlot::BackRight).await;
-                let back_left = detect_module(&mut module_adc, ModuleSlot::BackLeft).await;
-                ([front_right, front_left, back_right, back_left], true)
+                let mut ids = [None; 4];
+                for (id, slot) in ids.iter_mut().zip(SLOTS) {
+                    if is_slot_enabled(slot) {
+                        *id = detect_module(&mut module_adc, slot).await;
+                    } else {
+                        defmt::warn!("app_core: {:?} is disabled, treating it as empty", slot);
+                    }
+                }
+                (ids, true)
             }
             None => ([None; 4], false),
         }

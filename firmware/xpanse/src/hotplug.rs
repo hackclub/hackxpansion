@@ -26,12 +26,24 @@ const INIT_RETRY: Duration = Duration::from_secs(1);
 /// left.
 pub type ModuleIds = [Option<ModuleID>; 4];
 
-const SLOTS: [ModuleSlot; 4] = [
+/// Module slots, in the same order as [`ModuleIds`].
+pub const SLOTS: [ModuleSlot; 4] = [
     ModuleSlot::FrontRight,
     ModuleSlot::FrontLeft,
     ModuleSlot::BackRight,
     ModuleSlot::BackLeft,
 ];
+
+/// Slots that are never detected at boot or watched for hot-plug. A module in
+/// one of them is treated as absent.
+// TEMPORARY: on the first prototype boards the back slots' module-detect
+// lines have no pull-downs, so empty slots float and cause false resets.
+pub const DISABLED_SLOTS: &[ModuleSlot] = &[ModuleSlot::BackRight, ModuleSlot::BackLeft];
+
+/// Whether `slot` is detected at boot and watched for hot-plug.
+pub fn is_slot_enabled(slot: ModuleSlot) -> bool {
+    !DISABLED_SLOTS.contains(&slot)
+}
 
 /// Watches the module slots and resets the console when the set of plugged-in
 /// modules changes from `boot_ids`, the modules drivers were loaded for.
@@ -89,6 +101,9 @@ pub async fn module_hotplug_task(mut i2c_pins: I2cPinPeris, boot_ids: ModuleIds)
 async fn read_slots(adc: &mut crate::adc::Adc<'_>) -> Option<ModuleIds> {
     let mut ids = [None; 4];
     for (id, slot) in ids.iter_mut().zip(SLOTS) {
+        if !is_slot_enabled(slot) {
+            continue;
+        }
         match with_timeout(READ_TIMEOUT, adc_mapping::map_adc(adc, slot)).await {
             Ok(Ok(reading)) => *id = reading,
             Ok(Err(error)) => {
