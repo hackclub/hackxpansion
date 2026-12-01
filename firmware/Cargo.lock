@@ -353,6 +353,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7b7e4c2464d97fe331d41de9d5db0def0a96f4d823b8b32a2efd503578988973"
 
 [[package]]
+name = "bad-apple-app"
+version = "0.1.0"
+dependencies = [
+ "xpanse-api",
+]
+
+[[package]]
 name = "bare-metal"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6930,6 +6937,7 @@ name = "xpanse"
 version = "0.1.0"
 dependencies = [
  "assign-resources",
+ "bad-apple-app",
  "button-logger",
  "byte-slice-cast",
  "cortex-m",

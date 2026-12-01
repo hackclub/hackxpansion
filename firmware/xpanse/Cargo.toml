@@ -83,6 +83,7 @@ neon-beat = { workspace = true, optional = true }
 snake-game = { workspace = true, optional = true }
 nes-emulator = { workspace = true, optional = true }
 flappy-bird = { workspace = true, optional = true }
+bad-apple-app = { workspace = true, optional = true }
 
 [features]
 default = ["app-neon-beat", "app-snake-game", "app-flappy-bird", "app-cube-game", "app-button-logger"]
@@ -93,6 +94,7 @@ app-snake-game = ["dep:snake-game"]
 app-nes-emulator = ["dep:nes-emulator"]
 app-doom = ["dep:doom-app"]
 app-flappy-bird = ["dep:flappy-bird"]
+app-bad-apple = ["dep:bad-apple-app"]
 
 [build-dependencies]
 slint-build = { workspace = true }
