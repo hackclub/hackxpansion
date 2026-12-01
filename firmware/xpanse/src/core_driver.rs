@@ -170,6 +170,15 @@ pub async fn app_core_task(
         // compare against, and resetting could loop.
         defmt::warn!("app_core: module detection failed at boot, hot-plug disabled");
     }
+
+    // Never drop the bus allocator. embassy-rp 0.10 keeps a single PIO
+    // bookkeeping state for all three PIO blocks (it is a `static` inside a
+    // trait default method, which Rust shares between all implementors).
+    // Dropping the allocator's unused PIO handles therefore also counts down
+    // the blocks that are in use, and when the shared count reaches zero
+    // embassy disconnects every pin claimed by any PIO, including the
+    // backlight and PIO buses created by drivers.
+    core::mem::forget(bus_allocator);
 }
 
 async fn detect_module(adc: &mut crate::adc::Adc<'_>, slot: ModuleSlot) -> Option<ModuleID> {

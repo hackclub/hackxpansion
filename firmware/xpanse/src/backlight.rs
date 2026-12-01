@@ -15,11 +15,15 @@ use embassy_rp::{
     Peri, clocks,
     gpio::{Level, Output},
     peripherals::PIN_31,
-    pio::{Common, Instance, StateMachine},
+    pio::{Common, Direction, Instance, Pin, StateMachine},
     pio_programs::pwm::{PioPwm, PioPwmProgram},
 };
 use embassy_time::Timer;
-use xpanse_api::{bus::allocator::BusAllocator, interfaces::backlight, with_pio};
+use xpanse_api::{
+    bus::{allocator::BusAllocator, pio::PioProgramPin},
+    interfaces::backlight,
+    with_pio,
+};
 
 /// Instructions used by embassy's PIO PWM program.
 const PWM_PROGRAM_INSTRUCTIONS: u8 = 7;
@@ -33,9 +37,33 @@ trait PwmOutput {
     fn set_high_counts(&mut self, counts: u32);
 }
 
-impl<PIO: Instance, const SM: usize> PwmOutput for PioPwm<'static, PIO, SM> {
+/// embassy's PIO PWM program running on one state machine.
+///
+/// The program pulls a new high time from the TX FIFO at the start of every
+/// period and keeps the previous one if the FIFO is empty.
+struct PioBacklight<PIO: Instance + 'static, const SM: usize> {
+    sm: StateMachine<'static, PIO, SM>,
+    _pin: Pin<'static, PIO>,
+}
+
+impl<PIO: Instance, const SM: usize> PwmOutput for PioBacklight<PIO, SM> {
     fn set_high_counts(&mut self, counts: u32) {
-        self.set_level(counts);
+        self.sm.tx().push(counts);
+    }
+}
+
+/// Stands in for GPIO 32 when requesting the state machine.
+///
+/// embassy counts the PWM program's optional side-set as two pins, so for the
+/// backlight on GPIO 31 it treats the program as using GPIO 31 and 32 and puts
+/// the PIO block in the GPIO 16-47 window. Passing GPIO 32 too makes the
+/// allocator pick a block whose window agrees, so the backlight cannot move
+/// the window under a module's PIO bus.
+struct SideSetWindowEnd;
+
+impl PioProgramPin for SideSetWindowEnd {
+    fn pio_pin_number(&self) -> u8 {
+        32
     }
 }
 
@@ -55,7 +83,8 @@ impl Backlight {
     /// Call this after the module drivers have loaded, so modules get first
     /// pick of the PIO blocks.
     pub fn new(pin: Peri<'static, PIN_31>, bus_allocator: &mut BusAllocator) -> Self {
-        let Some(access) = bus_allocator.request_pio_sized(&[&pin], PWM_PROGRAM_INSTRUCTIONS)
+        let Some(access) =
+            bus_allocator.request_pio_sized(&[&pin, &SideSetWindowEnd], PWM_PROGRAM_INSTRUCTIONS)
         else {
             defmt::warn!("backlight: no free PIO state machine, brightness is on/off only");
             return Self(BacklightOutput::OnOff(Output::new(pin, Level::Low)));
@@ -102,8 +131,18 @@ fn start_pio_pwm<PIO: Instance, const SM: usize>(
     let mut pwm = PioPwm::new(common, sm, pin, &program);
     pwm.set_period(PWM_PERIOD);
     pwm.set_level(0);
-    pwm.start();
-    Box::new(pwm)
+    let (mut sm, pin) = pwm.release();
+
+    // `PioPwm::new` sets the pin direction before it applies the program's
+    // config, and applying the config moves the block to the GPIO 16-47
+    // window (see `SideSetWindowEnd`). The direction set earlier then belongs
+    // to another pin and GPIO 31 is never driven. Set it again in the final
+    // window.
+    sm.set_pins(Level::Low, &[&pin]);
+    sm.set_pin_dirs(Direction::Out, &[&pin]);
+    sm.set_enable(true);
+
+    Box::new(PioBacklight { sm, _pin: pin })
 }
 
 /// Keeps the backlight in sync with the level set through
