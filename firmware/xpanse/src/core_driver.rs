@@ -2,6 +2,7 @@ use xpanse_api::gpio_bank::GpioBank;
 use xpanse_api::registry::Registry;
 
 use crate::backlight::{Backlight, backlight_task};
+use crate::hotplug::module_hotplug_task;
 use crate::load_driver::load_driver_pair;
 use crate::{adc::init_adc, adc_mapping, resource_split::*};
 use xpanse_api::bus::allocator::BusAllocator;
@@ -61,7 +62,7 @@ pub async fn app_core_task(
     defmt::info!("app_core: GPIO banks initialized");
 
     defmt::info!("app_core: initializing module-detection ADC");
-    let module_ids = {
+    let (module_ids, module_detection_ok) = {
         let module_adc = match init_adc(i2c_pins.sda.reborrow(), i2c_pins.scl.reborrow()).await {
             Ok(adc) => {
                 defmt::info!("app_core: module-detection ADC initialized");
@@ -82,9 +83,9 @@ pub async fn app_core_task(
                 let front_left = detect_module(&mut module_adc, ModuleSlot::FrontLeft).await;
                 let back_right = detect_module(&mut module_adc, ModuleSlot::BackRight).await;
                 let back_left = detect_module(&mut module_adc, ModuleSlot::BackLeft).await;
-                [front_right, front_left, back_right, back_left]
+                ([front_right, front_left, back_right, back_left], true)
             }
-            None => [None; 4],
+            None => ([None; 4], false),
         }
     };
 
@@ -158,6 +159,17 @@ pub async fn app_core_task(
 
     defmt::info!("app_core: handing registry to core 0");
     REGISTRY_HANDOFF.signal(registry);
+
+    if module_detection_ok {
+        match module_hotplug_task(i2c_pins, module_ids) {
+            Ok(token) => spawner.spawn(token),
+            Err(error) => defmt::error!("app_core: failed to spawn hotplug task: {:?}", error),
+        }
+    } else {
+        // Without a working boot-time reading there is nothing reliable to
+        // compare against, and resetting could loop.
+        defmt::warn!("app_core: module detection failed at boot, hot-plug disabled");
+    }
 }
 
 async fn detect_module(adc: &mut crate::adc::Adc<'_>, slot: ModuleSlot) -> Option<ModuleID> {
