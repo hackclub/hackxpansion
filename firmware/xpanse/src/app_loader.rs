@@ -38,9 +38,9 @@ const APP_CATALOG: &[AppDescriptor] = &[
     },
     #[cfg(feature = "app-nes-emulator")]
     AppDescriptor {
-        name: nes_emulator::NesEmulatorApp::NAME,
-        can_run: nes_emulator::NesEmulatorApp::can_run,
-        run: run_app_impl::<nes_emulator::NesEmulatorApp>,
+        name: nes_emulator_app::NesEmulatorApp::NAME,
+        can_run: nes_emulator_app::NesEmulatorApp::can_run,
+        run: run_app_impl::<nes_emulator_app::NesEmulatorApp>,
     },
     #[cfg(feature = "app-flappy-bird")]
     AppDescriptor {

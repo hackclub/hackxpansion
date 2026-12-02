@@ -3748,11 +3748,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "nes-emulator"
+name = "nes-emulator-app"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "638e850b93c4ce201efbe4d8f4a3a64388ae3f07d7b7fc8776569aa468d3022e"
 dependencies = [
- "runes",
  "xpanse-api",
+ "xpanse-runes",
 ]
 
 [[package]]
@@ -4970,11 +4972,6 @@ dependencies = [
  "unicode-linebreak",
  "unicode-width 0.2.2",
 ]
-
-[[package]]
-name = "runes"
-version = "0.2.5"
-source = "git+https://github.com/Determinant/runes.git?rev=fd12a0a915ca52e1f65b917feb46f28194328e33#fd12a0a915ca52e1f65b917feb46f28194328e33"
 
 [[package]]
 name = "rustc-hash"
@@ -6982,7 +6979,7 @@ dependencies = [
  "microsdxpansion-driver",
  "mipidsi",
  "neon-beat",
- "nes-emulator",
+ "nes-emulator-app",
  "nfcxpansion",
  "panic-probe",
  "pn532-driver",
@@ -7024,6 +7021,12 @@ dependencies = [
  "slint",
  "static_cell",
 ]
+
+[[package]]
+name = "xpanse-runes"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c7efa30cf1e9c8538039d66817f130a6636518a4e77f9f6e93880d5ba1178e20"
 
 [[package]]
 name = "yaml-rust2"

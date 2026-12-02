@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["xpanse", "xpanse-api", "drivers/test-driver", "apps/button-logger", "apps/neon-beat", "apps/nes-emulator"]
+members = ["xpanse", "xpanse-api", "drivers/test-driver", "apps/button-logger", "apps/neon-beat"]
 
 [profile.release]
 debug = 2
@@ -114,7 +114,7 @@ button-logger = { path = "./apps/button-logger/" }
 cube-game = { path = "./apps/cube-game/" }
 neon-beat = { path = "./apps/neon-beat/" }
 snake-game = { path = "./apps/snake-game/" }
-nes-emulator = { path = "./apps/nes-emulator/" }
+nes-emulator-app = "0.1.0"
 flappy-bird = { path = "./apps/flappy-bird/" }
 bad-apple-app = "0.1.0"
 

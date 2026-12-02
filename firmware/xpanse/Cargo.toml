@@ -81,7 +81,7 @@ button-logger = { workspace = true, optional = true }
 cube-game = { workspace = true, optional = true }
 neon-beat = { workspace = true, optional = true }
 snake-game = { workspace = true, optional = true }
-nes-emulator = { workspace = true, optional = true }
+nes-emulator-app = { workspace = true, optional = true }
 flappy-bird = { workspace = true, optional = true }
 bad-apple-app = { workspace = true, optional = true }
 
@@ -91,7 +91,7 @@ app-button-logger = ["dep:button-logger"]
 app-cube-game = ["dep:cube-game"]
 app-neon-beat = ["dep:neon-beat"]
 app-snake-game = ["dep:snake-game"]
-app-nes-emulator = ["dep:nes-emulator"]
+app-nes-emulator = ["dep:nes-emulator-app"]
 app-doom = ["dep:doom-app"]
 app-flappy-bird = ["dep:flappy-bird"]
 app-bad-apple = ["dep:bad-apple-app"]
