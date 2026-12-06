@@ -36,7 +36,11 @@ const HEAP_SIZE: usize = 64 * 1024;
 fn main() -> ! {
     unsafe { cortex_m::Peripherals::steal().SCB.enable_fpu() };
 
-    let p = embassy_rp::init(Default::default());
+    let mut config = embassy_rp::config::Config::default();
+    // Feed clk_peri straight from PLL_SYS (150 MHz) instead of clk_sys, so
+    // SPI, I2C and UART keep their rates when `xpanse::power` slows clk_sys.
+    config.clocks.peri_clk_src = Some(embassy_rp::clocks::PeriClkSrc::PllSys);
+    let p = embassy_rp::init(config);
     info!("boot: RP235x peripherals initialized");
 
     let r = split_resources!(p);

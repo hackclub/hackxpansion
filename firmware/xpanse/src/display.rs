@@ -33,9 +33,10 @@ pub const WIDTH: u16 = 320;
 const PANEL_WIDTH: u16 = 240;
 const PANEL_HEIGHT: u16 = 320;
 
-/// Requested SPI clock. The RP2350 SPI divides clk_peri (150 MHz) by an even
-/// number, so this gives 37.5 MHz: the fastest rate within the ST7789's
-/// 62.5 MHz write limit. 75 MHz would halve transfer times but is out of spec.
+/// Requested SPI clock. The RP2350 SPI divides clk_peri (150 MHz, fed from
+/// PLL_SYS so it stays put when clk_sys is slowed) by an even number, so this
+/// gives 37.5 MHz: the fastest rate within the ST7789's 62.5 MHz write limit.
+/// 75 MHz would halve transfer times but is out of spec.
 const SPI_FREQUENCY: u32 = 62_500_000;
 
 /// DMA channel reserved for the display (taken out of the bus allocator's pool).

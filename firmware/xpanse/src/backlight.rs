@@ -11,6 +11,7 @@ extern crate alloc;
 use alloc::boxed::Box;
 use core::time::Duration;
 
+use embassy_futures::select::{Either, select};
 use embassy_rp::{
     Peri, clocks,
     gpio::{Level, Output},
@@ -18,7 +19,7 @@ use embassy_rp::{
     pio::{Common, Direction, Instance, Pin, StateMachine},
     pio_programs::pwm::{PioPwm, PioPwmProgram},
 };
-use embassy_time::Timer;
+use embassy_time::{Instant, Timer};
 use xpanse_api::{
     bus::{allocator::BusAllocator, pio::PioProgramPin},
     interfaces::backlight,
@@ -27,8 +28,10 @@ use xpanse_api::{
 
 /// Instructions used by embassy's PIO PWM program.
 const PWM_PROGRAM_INSTRUCTIONS: u8 = 7;
-/// PWM period: 500 us gives a 2 kHz flicker-free backlight.
-const PWM_PERIOD: Duration = Duration::from_micros(500);
+/// PWM period: 125 us gives 8 kHz at full speed. The PIO runs from clk_sys,
+/// so in `crate::power`'s idle mode (clk_sys / 8) this becomes 1 kHz, still
+/// flicker-free. The duty cycle, and so the brightness, does not change.
+const PWM_PERIOD: Duration = Duration::from_micros(125);
 /// The PIO PWM loop takes 3 cycles per count.
 const PIO_CYCLES_PER_COUNT: u32 = 3;
 
@@ -145,17 +148,69 @@ fn start_pio_pwm<PIO: Instance, const SM: usize>(
     Box::new(PioBacklight { sm, _pin: pin })
 }
 
+/// Time between steps of a fade. Well above the 2 ms the PIO FIFO needs
+/// between updates (see [`backlight_task`]), and fast enough to look smooth.
+const FADE_STEP: embassy_time::Duration = embassy_time::Duration::from_millis(10);
+
 /// Keeps the backlight in sync with the level set through
-/// [`xpanse_api::interfaces::backlight::set_brightness`].
+/// [`xpanse_api::interfaces::backlight::set_brightness`] and
+/// [`xpanse_api::interfaces::backlight::set_brightness_smooth`].
 #[embassy_executor::task]
 pub async fn backlight_task(mut backlight: Backlight) {
-    backlight.apply(backlight::brightness());
+    let mut level = backlight::brightness();
+    backlight.apply(level);
+    let mut next_target = None;
     loop {
-        let level = backlight::wait_for_brightness_change().await;
-        backlight.apply(level);
-        // The PIO picks up one new level per PWM period from a 4-deep FIFO.
-        // Waiting a couple of periods between updates keeps the FIFO from
-        // overflowing and dropping the latest level.
-        Timer::after_millis(2).await;
+        let target = match next_target.take() {
+            Some(target) => target,
+            None => backlight::wait_for_brightness_change().await,
+        };
+        let fade = backlight::fade_duration();
+        if fade.is_zero() {
+            level = target;
+            backlight.apply(level);
+            // The PIO picks up one new level per PWM period from a 4-deep
+            // FIFO. Waiting a couple of periods between updates keeps the FIFO
+            // from overflowing and dropping the latest level.
+            Timer::after_millis(2).await;
+        } else {
+            next_target = fade_to(&mut backlight, &mut level, target, fade).await;
+        }
+    }
+}
+
+/// Steps `level` towards `target` over `fade`. If the brightness is changed
+/// again before the fade ends, stops where it got to and returns the new
+/// target, so the next change starts from the level on screen.
+async fn fade_to(
+    backlight: &mut Backlight,
+    level: &mut u8,
+    target: u8,
+    fade: Duration,
+) -> Option<u8> {
+    let start = Instant::now();
+    let from = i64::from(*level);
+    let distance = i64::from(target) - from;
+    let fade_us = u64::try_from(fade.as_micros()).unwrap_or(u64::MAX);
+
+    loop {
+        let elapsed_us = start.elapsed().as_micros().min(fade_us);
+        // The level is perceptual (gamma is applied in `apply`), so a linear
+        // ramp here looks like an even fade.
+        let step = (i128::from(distance) * i128::from(elapsed_us) / i128::from(fade_us)) as i64;
+        *level = (from + step) as u8;
+        backlight.apply(*level);
+        if elapsed_us >= fade_us {
+            return None;
+        }
+
+        if let Either::Second(new_target) = select(
+            Timer::after(FADE_STEP),
+            backlight::wait_for_brightness_change(),
+        )
+        .await
+        {
+            return Some(new_target);
+        }
     }
 }

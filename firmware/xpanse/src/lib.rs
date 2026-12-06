@@ -12,4 +12,5 @@ pub mod core_driver;
 pub mod display;
 pub mod hotplug;
 pub mod load_driver;
+pub mod power;
 pub mod resource_split;

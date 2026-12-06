@@ -4,14 +4,29 @@ use alloc::{boxed::Box, rc::Rc, vec::Vec};
 
 use embassy_futures::select::{Either5, select5};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
+use embassy_time::{Duration, with_timeout};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use xpanse_api::interfaces::backlight;
 use xpanse_api::{
     interfaces::buttons::{A, B, Button, ButtonRole, Down, Up},
     registry::{Registry, ResourceLease},
 };
 slint::include_modules!();
 
-use crate::app_loader::{self, AppDescriptor};
+use crate::{
+    app_loader::{self, AppDescriptor},
+    power,
+};
+
+/// How long the picker waits without input before slowing the system down.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(1);
+/// How long the picker waits without input before dimming the screen.
+const DIM_TIMEOUT: Duration = Duration::from_secs(30);
+/// Brightness while dimmed. Never brighter than the level set before.
+const DIM_BRIGHTNESS: u8 = 30;
+/// Fade time when dimming, and when brightening again on input.
+const DIM_FADE: core::time::Duration = core::time::Duration::from_millis(1000);
+const UNDIM_FADE: core::time::Duration = core::time::Duration::from_millis(200);
 
 static APP_PICKER_INPUT: Channel<CriticalSectionRawMutex, AppPickerInput, 8> = Channel::new();
 
@@ -71,18 +86,12 @@ pub(crate) async fn pick_app(
             core::future::pending::<()>().await;
         }
 
-        let (mut select_button, mut cycle_button, mut up_button, mut down_button) =
-            take_picker_buttons(registry);
+        let mut buttons = PickerButtons::take(registry);
 
         let selected_index = loop {
-            match receive_app_picker_input(
-                select_button.as_mut(),
-                cycle_button.as_mut(),
-                up_button.as_mut(),
-                down_button.as_mut(),
-            )
-            .await
-            {
+            let input = next_input_saving_power(&mut buttons).await;
+
+            match input {
                 AppPickerInput::Up | AppPickerInput::Left => {
                     move_picker_selection(
                         &mut selected_index,
@@ -106,18 +115,7 @@ pub(crate) async fn pick_app(
         if app_picker.hide().is_err() {
             defmt::error!("app picker: failed to hide UI");
         }
-        if let Some(select_button) = select_button {
-            registry.return_resource(select_button);
-        }
-        if let Some(cycle_button) = cycle_button {
-            registry.return_resource(cycle_button);
-        }
-        if let Some(up_button) = up_button {
-            registry.return_resource(up_button);
-        }
-        if let Some(down_button) = down_button {
-            registry.return_resource(down_button);
-        }
+        buttons.give_back(registry);
 
         if let Some(app) = app_loader::runnable_app_at(registry, selected_index) {
             return app;
@@ -134,26 +132,94 @@ fn attach_app_picker(app_picker: &AppPickerUI) {
     WindowInner::from_pub(app_picker.window()).set_component(&component);
 }
 
-async fn receive_app_picker_input(
-    select_button: Option<&mut ResourceLease<Box<dyn Button<A>>>>,
-    cycle_button: Option<&mut ResourceLease<Box<dyn Button<B>>>>,
-    up_button: Option<&mut ResourceLease<Box<dyn Button<Up>>>>,
-    down_button: Option<&mut ResourceLease<Box<dyn Button<Down>>>>,
-) -> AppPickerInput {
-    match select5(
-        wait_for_picker_button(select_button, AppPickerInput::Select),
-        wait_for_picker_button(cycle_button, AppPickerInput::Cycle),
-        wait_for_picker_button(up_button, AppPickerInput::Up),
-        wait_for_picker_button(down_button, AppPickerInput::Down),
-        APP_PICKER_INPUT.receive(),
-    )
-    .await
-    {
-        Either5::First(input)
-        | Either5::Second(input)
-        | Either5::Third(input)
-        | Either5::Fourth(input)
-        | Either5::Fifth(input) => input,
+/// Waits for the next input. While none comes, slows the system down after
+/// [`IDLE_TIMEOUT`] and fades the screen down after [`DIM_TIMEOUT`]. Both are
+/// undone before the input is returned, so it is handled at full speed and
+/// brightness.
+async fn next_input_saving_power(buttons: &mut PickerButtons) -> AppPickerInput {
+    if let Ok(input) = with_timeout(IDLE_TIMEOUT, buttons.next_input()).await {
+        return input;
+    }
+    power::enter_idle();
+
+    let mut dimmed_from = None;
+    let input = match with_timeout(DIM_TIMEOUT - IDLE_TIMEOUT, buttons.next_input()).await {
+        Ok(input) => input,
+        Err(_) => {
+            let level = backlight::brightness();
+            dimmed_from = Some(level);
+            backlight::set_brightness_smooth(level.min(DIM_BRIGHTNESS), DIM_FADE);
+            buttons.next_input().await
+        }
+    };
+
+    power::exit_idle();
+    if let Some(level) = dimmed_from {
+        backlight::set_brightness_smooth(level, UNDIM_FADE);
+    }
+    input
+}
+
+/// The buttons the picker leases from the registry. Any of them may be
+/// missing; the picker can then still be driven through [`up`], [`select`]
+/// and the other input functions.
+struct PickerButtons {
+    select: PickerButton<A>,
+    cycle: PickerButton<B>,
+    up: PickerButton<Up>,
+    down: PickerButton<Down>,
+}
+
+impl PickerButtons {
+    fn take(registry: &mut Registry) -> Self {
+        if let Some((select, cycle, up, down)) = registry.take_resource_set::<PickerControls>() {
+            return Self {
+                select: Some(select),
+                cycle: Some(cycle),
+                up: Some(up),
+                down: Some(down),
+            };
+        }
+
+        Self {
+            select: registry.take_resource(),
+            cycle: registry.take_resource(),
+            up: registry.take_resource(),
+            down: registry.take_resource(),
+        }
+    }
+
+    fn give_back(self, registry: &mut Registry) {
+        if let Some(select) = self.select {
+            registry.return_resource(select);
+        }
+        if let Some(cycle) = self.cycle {
+            registry.return_resource(cycle);
+        }
+        if let Some(up) = self.up {
+            registry.return_resource(up);
+        }
+        if let Some(down) = self.down {
+            registry.return_resource(down);
+        }
+    }
+
+    async fn next_input(&mut self) -> AppPickerInput {
+        match select5(
+            wait_for_picker_button(self.select.as_mut(), AppPickerInput::Select),
+            wait_for_picker_button(self.cycle.as_mut(), AppPickerInput::Cycle),
+            wait_for_picker_button(self.up.as_mut(), AppPickerInput::Up),
+            wait_for_picker_button(self.down.as_mut(), AppPickerInput::Down),
+            APP_PICKER_INPUT.receive(),
+        )
+        .await
+        {
+            Either5::First(input)
+            | Either5::Second(input)
+            | Either5::Third(input)
+            | Either5::Fourth(input)
+            | Either5::Fifth(input) => input,
+        }
     }
 }
 
@@ -176,26 +242,6 @@ async fn wait_for_picker_button<R: ButtonRole>(
         }
         None => core::future::pending().await,
     }
-}
-
-fn take_picker_buttons(
-    registry: &mut Registry,
-) -> (
-    PickerButton<A>,
-    PickerButton<B>,
-    PickerButton<Up>,
-    PickerButton<Down>,
-) {
-    if let Some((select, cycle, up, down)) = registry.take_resource_set::<PickerControls>() {
-        return (Some(select), Some(cycle), Some(up), Some(down));
-    }
-
-    let select = registry.take_resource();
-    let cycle = registry.take_resource();
-    let up = registry.take_resource();
-    let down = registry.take_resource();
-
-    (select, cycle, up, down)
 }
 
 fn clear_app_picker_input() {
