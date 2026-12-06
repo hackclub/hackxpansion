@@ -85,22 +85,22 @@ async fn load_driver<G: BankPins>(
         }
 
         Some(id) if id == wardriving_driver::WarDrivingDriver::ID => {
-    match wardriving_driver::WarDrivingDriver::create(bank, slot, registry, bus).await {
-        Ok(()) => defmt::info!("WarDriving driver initialized in {:?}", slot),
-        Err(error) => {
-            defmt::error!("WarDriving driver init failed in {:?}: {:?}", slot, error)
+            match wardriving_driver::WarDrivingDriver::create(bank, slot, registry, bus).await {
+                Ok(()) => defmt::info!("WarDriving driver initialized in {:?}", slot),
+                Err(error) => {
+                    defmt::error!("WarDriving driver init failed in {:?}: {:?}", slot, error)
+                }
+            }
         }
-    }
-}
 
-Some(id) if id == pn532_driver::Pn532Driver::ID => {
-    match pn532_driver::Pn532Driver::create(bank, slot, registry, bus).await {
-        Ok(()) => defmt::info!("PN532 driver initialized in {:?}", slot),
-        Err(error) => {
-            defmt::error!("PN532 driver init failed in {:?}: {:?}", slot, error)
+        Some(id) if id == pn532_driver::Pn532Driver::ID => {
+            match pn532_driver::Pn532Driver::create(bank, slot, registry, bus).await {
+                Ok(()) => defmt::info!("PN532 driver initialized in {:?}", slot),
+                Err(error) => {
+                    defmt::error!("PN532 driver init failed in {:?}: {:?}", slot, error)
+                }
+            }
         }
-    }
-}
 
         Some(id) if id == keebxpansion::KeebDriver::ID => {
             match keebxpansion::KeebDriver::create(bank, slot, registry, bus).await {
@@ -143,7 +143,8 @@ Some(id) if id == pn532_driver::Pn532Driver::ID => {
             }
         }
         Some(id) if id == microsdxpansion_driver::MicroSdCardDriver::ID => {
-            match microsdxpansion_driver::MicroSdCardDriver::create(bank, slot, registry, bus).await {
+            match microsdxpansion_driver::MicroSdCardDriver::create(bank, slot, registry, bus).await
+            {
                 Ok(()) => defmt::info!("Micro SD driver initialized in {:?}", slot),
                 Err(error) => {
                     defmt::error!("Micro SD driver init failed in {:?}: {:?}", slot, error)
@@ -154,7 +155,6 @@ Some(id) if id == pn532_driver::Pn532Driver::ID => {
         None => defmt::info!("no driver to load in {:?}", slot),
     }
 }
-
 
 /// 0 is the right, 1 is the left for tuples
 async fn load_dual_slot_driver<G1: BankPins, G2: BankPins>(
@@ -185,7 +185,7 @@ async fn load_dual_slot_driver<G1: BankPins, G2: BankPins>(
                     defmt::error!("qwerty driver init failed in {:?}: {:?}", slots, error)
                 }
             }
-            Ok(()) 
+            Ok(())
         }
         Some(_) | None => {
             defmt::warn!("no dual slot module found in slots: {:?}", slots.0);

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["xpanse", "xpanse-api", "drivers/test-driver", "apps/button-logger", "apps/neon-beat"]
+members = ["xpanse", "xpanse-api", "xpanse-loader", "drivers/test-driver", "apps/button-logger", "apps/neon-beat"]
 
 [profile.release]
 debug = 2
@@ -9,6 +9,7 @@ codegen-units = 1
 
 [workspace.dependencies]
 xpanse-api = "0.2.4"
+xpanse-loader = { path = "./xpanse-loader/" }
 
 embassy-embedded-hal = { version = "0.6.0", features = ["defmt"] }
 embassy-sync = { version = "0.8.0", features = ["defmt"] }

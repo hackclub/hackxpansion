@@ -9,14 +9,12 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use xpanse_api::interfaces::backlight;
 use xpanse_api::{
     interfaces::buttons::{A, B, Button, ButtonRole, Down, Up},
+    loader::AppLoader,
     registry::{Registry, ResourceLease},
 };
 slint::include_modules!();
 
-use crate::{
-    app_loader::{self, AppDescriptor},
-    power,
-};
+use crate::{Loader, power};
 
 /// How long the picker waits without input before slowing the system down.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(1);
@@ -71,12 +69,12 @@ pub(crate) fn create_app_picker() -> Result<AppPickerUI, slint::PlatformError> {
 pub(crate) async fn pick_app(
     registry: &mut Registry,
     app_picker: &AppPickerUI,
-) -> &'static AppDescriptor {
+) -> &'static <Loader as AppLoader>::App {
     loop {
         clear_app_picker_input();
         attach_app_picker(app_picker);
 
-        let app_count = app_loader::runnable_app_count(registry);
+        let app_count = Loader::runnable_app_count(registry);
         let mut selected_index = (app_count > 0).then_some(0);
 
         app_picker.set_apps(runnable_app_names(registry));
@@ -117,7 +115,7 @@ pub(crate) async fn pick_app(
         }
         buttons.give_back(registry);
 
-        if let Some(app) = app_loader::runnable_app_at(registry, selected_index) {
+        if let Some(app) = Loader::runnable_app_at(registry, selected_index) {
             return app;
         }
 
@@ -249,8 +247,8 @@ fn clear_app_picker_input() {
 }
 
 fn runnable_app_names(registry: &Registry) -> ModelRc<SharedString> {
-    let names = app_loader::runnable_apps(registry)
-        .map(|app| SharedString::from(app.name))
+    let names = Loader::runnable_apps(registry)
+        .map(|app| SharedString::from(Loader::app_name(app)))
         .collect::<Vec<_>>();
 
     ModelRc::from(Rc::new(VecModel::from(names)))

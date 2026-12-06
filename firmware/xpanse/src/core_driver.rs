@@ -1,13 +1,14 @@
 use xpanse_api::gpio_bank::GpioBank;
 use xpanse_api::registry::Registry;
 
+use crate::Loader;
 use crate::backlight::{Backlight, backlight_task};
 use crate::hotplug::{SLOTS, is_slot_enabled, module_hotplug_task};
-use crate::load_driver::load_driver_pair;
 use crate::{adc::init_adc, adc_mapping, resource_split::*};
 use xpanse_api::bus::allocator::BusAllocator;
 use xpanse_api::interfaces::adc;
 use xpanse_api::interfaces::usb::UsbPeripheral;
+use xpanse_api::loader::DriverLoader;
 use xpanse_api::metadata::{ModuleID, ModuleSlot};
 
 use embassy_executor::Spawner;
@@ -136,7 +137,7 @@ pub async fn app_core_task(
     registry.register_platform::<UsbPeripheral>(remaining_peris.usb);
 
     defmt::info!("app_core: loading module drivers");
-    load_driver_pair(
+    Loader::load_driver_pair(
         (
             (module_ids[0], gpio_bank_0, ModuleSlot::FrontRight),
             (module_ids[1], gpio_bank_1, ModuleSlot::FrontLeft),
@@ -145,7 +146,7 @@ pub async fn app_core_task(
         &mut bus_allocator,
     )
     .await;
-    load_driver_pair(
+    Loader::load_driver_pair(
         (
             (module_ids[2], gpio_bank_2, ModuleSlot::BackRight),
             (module_ids[3], gpio_bank_3, ModuleSlot::BackLeft),

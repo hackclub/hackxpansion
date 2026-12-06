@@ -3,8 +3,10 @@
 //! Module drivers implement [`driver::Driver`] to turn an owned
 //! [`gpio_bank::GpioBank`] into capabilities stored in a [`registry::Registry`].
 //! Apps implement [`app::App`] and lease those capabilities for the duration of
-//! their run. The platform constructs buses through [`bus::allocator::BusAllocator`]
-//! while drivers are being initialized.
+//! their run. A loader crate lists which apps and drivers are built into the
+//! firmware by implementing the traits in [`loader`]. The platform constructs
+//! buses through [`bus::allocator::BusAllocator`] while drivers are being
+//! initialized.
 //!
 //! # Runtime requirements
 //!
@@ -50,6 +52,7 @@ pub mod bus;
 pub mod driver;
 pub mod gpio_bank;
 pub mod interfaces;
+pub mod loader;
 pub mod metadata;
 pub mod registry;
 pub mod storage;

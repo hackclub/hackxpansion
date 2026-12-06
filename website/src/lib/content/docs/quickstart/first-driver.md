@@ -167,13 +167,13 @@ Adding a driver is really easy. Here are the steps:
 my-driver = { path = "../../my-module-repo/firmware" } # This could also be a local path
 ```
 
-4. Add the workspace dependency under `# Drivers` in [`firmware/xpanse/Cargo.toml`](https://github.com/hackclub/hackxpansion/blob/main/firmware/xpanse/Cargo.toml):
+4. Add the workspace dependency under `# Drivers` in [`firmware/xpanse-loader/Cargo.toml`](https://github.com/hackclub/hackxpansion/blob/main/firmware/xpanse-loader/Cargo.toml):
 
 ```toml
 my-driver = { workspace = true }
 ```
 
-5. Add a match arm for your driver in [`load_driver.rs`](https://github.com/hackclub/hackxpansion/blob/main/firmware/xpanse/src/load_driver.rs) in the `load_driver` function, following the existing drivers:
+5. Add a match arm for your driver in [`load_driver.rs`](https://github.com/hackclub/hackxpansion/blob/main/firmware/xpanse-loader/src/load_driver.rs) in the `load_driver` function, following the existing drivers:
 
 ```rust
 Some(id) if id == my_driver::MyDriver::ID => {

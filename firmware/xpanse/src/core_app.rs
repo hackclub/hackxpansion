@@ -7,7 +7,7 @@ use embassy_futures::select::{Either, select as select_future};
 use embassy_time::{Duration, Instant, Timer};
 
 use crate::{
-    app_loader::run_app,
+    Loader,
     app_picker::{create_app_picker, pick_app},
     core_driver::take_registry,
     display::{self, Lcd, init_display},
@@ -19,6 +19,7 @@ use slint::platform::{
 };
 use static_cell::{ConstStaticCell, StaticCell};
 use xpanse_api::interfaces::video;
+use xpanse_api::loader::AppLoader;
 
 pub use crate::app_picker::{down, left, right, select, up};
 
@@ -107,12 +108,12 @@ pub async fn ui_core_task(display_peris: DisplayPeris) {
         )
         .await;
 
-        defmt::info!("starting selected app: {}", app.name);
+        defmt::info!("starting selected app: {}", Loader::app_name(app));
         drive_ui_until(
             &window,
             &mut disp,
             &frame_display,
-            run_app(app, &mut registry),
+            Loader::run_app(app, &mut registry),
         )
         .await;
         defmt::info!("selected app returned");

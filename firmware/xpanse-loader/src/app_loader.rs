@@ -59,13 +59,13 @@ const APP_CATALOG: &[AppDescriptor] = &[
 type AppFuture<'a> = Pin<Box<dyn Future<Output = ()> + 'a>>;
 type AppRunner = for<'a> fn(&'a mut Registry) -> AppFuture<'a>;
 
-pub(crate) struct AppDescriptor {
+pub struct AppDescriptor {
     pub name: &'static str,
     can_run: fn(&Registry) -> bool,
     run: AppRunner,
 }
 
-pub(crate) fn runnable_apps<'a>(
+pub fn runnable_apps<'a>(
     registry: &'a Registry,
 ) -> impl Iterator<Item = &'static AppDescriptor> + 'a {
     APP_CATALOG
@@ -73,21 +73,18 @@ pub(crate) fn runnable_apps<'a>(
         .filter(move |app| (app.can_run)(registry))
 }
 
-pub(crate) fn runnable_app_count(registry: &Registry) -> usize {
+pub fn runnable_app_count(registry: &Registry) -> usize {
     runnable_apps(registry).count()
 }
 
-pub(crate) fn runnable_app_at(
+pub fn runnable_app_at(
     registry: &Registry,
     selected_index: usize,
 ) -> Option<&'static AppDescriptor> {
     runnable_apps(registry).nth(selected_index)
 }
 
-pub(crate) fn run_app<'a>(
-    app: &'static AppDescriptor,
-    registry: &'a mut Registry,
-) -> AppFuture<'a> {
+pub fn run_app<'a>(app: &'static AppDescriptor, registry: &'a mut Registry) -> AppFuture<'a> {
     (app.run)(registry)
 }
 

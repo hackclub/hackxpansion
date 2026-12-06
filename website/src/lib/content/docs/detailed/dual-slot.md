@@ -19,6 +19,6 @@ Instead use `Connector_PinSocket_2.54mm:PinSocket_2x07_P2.54mm_Horizontal`. This
 
 Making a driver for a dual-slot card is very similar to a single-slot driver. But instead of implementing the `Driver` trait, you have to implement the `DualSlotDriver` trait, which gives you access to the pins on both slots.
 
-Adding the driver to the main `xpanse` firmware is also really similar to adding a single-slot driver. Just instead of adding a new match arm to the `load_driver` function, you add a new match arm to `load_dual_slot_driver`.
+Adding the driver to the main `xpanse` firmware is also really similar to adding a single-slot driver. Just instead of adding a new match arm to the `load_driver` function, you add a new match arm to `load_dual_slot_driver`, both in `firmware/xpanse-loader/src/load_driver.rs`.
 
 For more info on how to create drivers, check out the [first driver guide](../quickstart/first-driver);

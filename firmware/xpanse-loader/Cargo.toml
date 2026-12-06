@@ -1,0 +1,48 @@
+[package]
+edition = "2024"
+name = "xpanse-loader"
+version = "0.1.0"
+license = "GPL-3.0"
+description = "The apps and module drivers built into the xpanse firmware"
+
+publish = false
+
+[dependencies]
+xpanse-api = { workspace = true }
+defmt = { workspace = true }
+
+# Drivers
+test-driver = { workspace = true }
+two-button-driver = { workspace = true }
+four-button-driver = { workspace = true }
+wardriving-driver = { workspace = true }
+pn532-driver = { workspace = true }
+keebxpansion = { workspace = true }
+nfcxpansion = { workspace = true }
+qwertyxpansion-driver = { workspace = true }
+sensexpansion-driver = { workspace = true }
+irxpansion-driver = { workspace = true }
+microsdxpansion-driver = { workspace = true }
+joystickxpansion-driver = { workspace = true }
+
+# Apps (each behind an `app-*` feature flag)
+doom-app = { workspace = true, optional = true }
+button-logger = { workspace = true, optional = true }
+cube-game = { workspace = true, optional = true }
+neon-beat = { workspace = true, optional = true }
+snake-game = { workspace = true, optional = true }
+nes-emulator-app = { workspace = true, optional = true }
+flappy-bird = { workspace = true, optional = true }
+bad-apple-app = { workspace = true, optional = true }
+
+[features]
+# The firmware's default app set is chosen in `xpanse/Cargo.toml`.
+default = []
+app-button-logger = ["dep:button-logger"]
+app-cube-game = ["dep:cube-game"]
+app-neon-beat = ["dep:neon-beat"]
+app-snake-game = ["dep:snake-game"]
+app-nes-emulator = ["dep:nes-emulator-app"]
+app-doom = ["dep:doom-app"]
+app-flappy-bird = ["dep:flappy-bird"]
+app-bad-apple = ["dep:bad-apple-app"]

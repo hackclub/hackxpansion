@@ -257,17 +257,17 @@ The convention is `app-<crate-name>`. The current flags are:
 ```toml
 [features]
 default = ["app-neon-beat", "app-snake-game"]
-app-button-logger = ["dep:button-logger"]
-app-cube-game = ["dep:cube-game"]
-app-neon-beat = ["dep:neon-beat"]
-app-snake-game = ["dep:snake-game"]
-app-nes-emulator = ["dep:nes-emulator"]
-app-doom = ["dep:doom-app"]
+app-button-logger = ["xpanse-loader/app-button-logger"]
+app-cube-game = ["xpanse-loader/app-cube-game"]
+app-neon-beat = ["xpanse-loader/app-neon-beat"]
+app-snake-game = ["xpanse-loader/app-snake-game"]
+app-nes-emulator = ["xpanse-loader/app-nes-emulator"]
+app-doom = ["xpanse-loader/app-doom"]
 ```
 
 (The doom crate is called `doom-app`, so its flag is shortened to `app-doom`.)
 
-Each dependency in `firmware/xpanse/Cargo.toml` is marked `optional = true`, and each entry in `APP_CATALOG` (`firmware/xpanse/src/app_loader.rs`) is gated with `#[cfg(feature = "...")]`. An app only shows up in the on-console app picker if its feature is enabled at compile time **and** its `can_run()` check passes at runtime (i.e. the required modules are plugged in).
+The apps themselves live in the `xpanse-loader` crate, which lists every app and driver built into the firmware. Each `xpanse` feature turns on the feature with the same name in `xpanse-loader`. There, each app dependency in `firmware/xpanse-loader/Cargo.toml` is marked `optional = true`, and each entry in `APP_CATALOG` (`firmware/xpanse-loader/src/app_loader.rs`) is gated with `#[cfg(feature = "...")]`. An app only shows up in the on-console app picker if its feature is enabled at compile time **and** its `can_run()` check passes at runtime (i.e. the required modules are plugged in).
 
 Useful build commands (run from the `firmware` folder):
 
@@ -299,22 +299,30 @@ If you followed the driver guide, you should already have a fork and local clone
 my-app = { path = "../../my-app" } # This could also be an absolute path
 ```
 
-4. Add the workspace dependency under `# Apps` in [`firmware/xpanse/Cargo.toml`](https://github.com/hackclub/hackxpansion/blob/main/firmware/xpanse/Cargo.toml), marked as `optional` so it is only compiled when its feature is enabled:
+4. Add the workspace dependency under `# Apps` in [`firmware/xpanse-loader/Cargo.toml`](https://github.com/hackclub/hackxpansion/blob/main/firmware/xpanse-loader/Cargo.toml), marked as `optional` so it is only compiled when its feature is enabled:
 
 ```toml
 my-app = { workspace = true, optional = true }
 ```
 
-5. Add a feature flag for your app in the `[features]` section of `firmware/xpanse/Cargo.toml`, following the `app-<crate-name>` convention. Do not add it to `default` unless you have a good reason — most new apps should be opt-in:
+5. Add a feature flag for your app, following the `app-<crate-name>` convention. It goes in the `[features]` section of `firmware/xpanse-loader/Cargo.toml`, where it turns on the dependency:
+
+```toml
+[features]
+# ...
+app-my-app = ["dep:my-app"]
+```
+
+and in the `[features]` section of `firmware/xpanse/Cargo.toml`, where it turns on the loader's feature. Do not add it to `default` unless you have a good reason — most new apps should be opt-in:
 
 ```toml
 [features]
 default = ["app-neon-beat", "app-snake-game"]
 # ...
-app-my-app = ["dep:my-app"]
+app-my-app = ["xpanse-loader/app-my-app"]
 ```
 
-6. Add your app to `APP_CATALOG` in [`app_loader.rs`](https://github.com/hackclub/hackxpansion/blob/main/firmware/xpanse/src/app_loader.rs), gated behind your feature flag and following the existing apps:
+6. Add your app to `APP_CATALOG` in [`app_loader.rs`](https://github.com/hackclub/hackxpansion/blob/main/firmware/xpanse-loader/src/app_loader.rs), gated behind your feature flag and following the existing apps:
 
 ```rust
 #[cfg(feature = "app-my-app")]

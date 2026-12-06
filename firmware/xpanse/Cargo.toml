@@ -8,6 +8,8 @@ publish = false
 
 [dependencies]
 xpanse-api = { workspace = true }
+# The apps and module drivers built into the firmware.
+xpanse-loader = { workspace = true }
 
 embassy-embedded-hal = { workspace = true }
 embassy-sync = { workspace = true }
@@ -61,40 +63,18 @@ portable-atomic = { workspace = true }
 log = { workspace = true }
 embedded-sdmmc = { workspace = true }
 
-# Drivers
-test-driver = { workspace = true }
-two-button-driver = { workspace = true }
-four-button-driver = { workspace = true }
-wardriving-driver = { workspace = true }
-pn532-driver = { workspace = true }
-keebxpansion = { workspace = true }
-nfcxpansion = { workspace = true }
-qwertyxpansion-driver = { workspace = true }
-sensexpansion-driver = { workspace = true }
-irxpansion-driver = { workspace = true }
-microsdxpansion-driver = { workspace = true }
-joystickxpansion-driver = { workspace = true }
-
-# Apps (each behind an `app-*` feature flag)
-doom-app = { workspace = true, optional = true }
-button-logger = { workspace = true, optional = true }
-cube-game = { workspace = true, optional = true }
-neon-beat = { workspace = true, optional = true }
-snake-game = { workspace = true, optional = true }
-nes-emulator-app = { workspace = true, optional = true }
-flappy-bird = { workspace = true, optional = true }
-bad-apple-app = { workspace = true, optional = true }
-
 [features]
+# Apps built in by default. The apps themselves are listed in `xpanse-loader`;
+# each `app-*` feature here turns on the same feature there.
 default = ["app-neon-beat", "app-snake-game", "app-flappy-bird", "app-cube-game", "app-button-logger"]
-app-button-logger = ["dep:button-logger"]
-app-cube-game = ["dep:cube-game"]
-app-neon-beat = ["dep:neon-beat"]
-app-snake-game = ["dep:snake-game"]
-app-nes-emulator = ["dep:nes-emulator-app"]
-app-doom = ["dep:doom-app"]
-app-flappy-bird = ["dep:flappy-bird"]
-app-bad-apple = ["dep:bad-apple-app"]
+app-button-logger = ["xpanse-loader/app-button-logger"]
+app-cube-game = ["xpanse-loader/app-cube-game"]
+app-neon-beat = ["xpanse-loader/app-neon-beat"]
+app-snake-game = ["xpanse-loader/app-snake-game"]
+app-nes-emulator = ["xpanse-loader/app-nes-emulator"]
+app-doom = ["xpanse-loader/app-doom"]
+app-flappy-bird = ["xpanse-loader/app-flappy-bird"]
+app-bad-apple = ["xpanse-loader/app-bad-apple"]
 
 [build-dependencies]
 slint-build = { workspace = true }
