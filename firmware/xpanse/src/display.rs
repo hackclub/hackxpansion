@@ -201,7 +201,25 @@ impl Lcd {
 
     /// Streams `count` 16-bit pixels from `source` to the SPI with DMA, in
     /// 16-bit SPI frames. With `increment` false the same pixel is repeated.
+    ///
+    /// Cancel-safe: if the future is dropped before the transfer finishes
+    /// (the UI loop is dropped as soon as an app returns), the transfer is
+    /// aborted and the SPI is put back into command mode, so the next
+    /// command reaches the panel intact.
     async fn stream(&mut self, source: *const u16, count: usize, increment: bool) {
+        let transfer = Transfer::start(source, count, increment);
+        while transfer.is_busy() {
+            Timer::after_micros(DMA_POLL_US).await;
+        }
+    }
+}
+
+/// A DMA transfer from memory to the SPI. Dropping it stops the transfer if
+/// it is still running and restores the SPI for 8-bit commands.
+struct Transfer;
+
+impl Transfer {
+    fn start(source: *const u16, count: usize, increment: bool) -> Self {
         let spi = pac::SPI0;
         set_frame_bits(16);
         spi.dmacr().write(|w| w.set_txdmae(true));
@@ -224,14 +242,26 @@ impl Lcd {
             w.set_en(true);
         });
         compiler_fence(Ordering::SeqCst);
+        Transfer
+    }
 
-        while channel.ctrl_trig().read().busy() {
-            Timer::after_micros(DMA_POLL_US).await;
+    fn is_busy(&self) -> bool {
+        pac::DMA.ch(DMA_CHANNEL).ctrl_trig().read().busy()
+    }
+}
+
+impl Drop for Transfer {
+    fn drop(&mut self) {
+        if self.is_busy() {
+            let mask = 1 << DMA_CHANNEL;
+            pac::DMA.chan_abort().write(|w| w.set_chan_abort(mask));
+            while pac::DMA.chan_abort().read().chan_abort() & mask != 0 {}
         }
         compiler_fence(Ordering::SeqCst);
 
         // Let the last frames leave the FIFO, then drop what the unused RX
         // side collected and go back to 8-bit frames for commands.
+        let spi = pac::SPI0;
         while spi.sr().read().bsy() {}
         spi.dmacr().write(|w| w.set_txdmae(false));
         while spi.sr().read().rne() {

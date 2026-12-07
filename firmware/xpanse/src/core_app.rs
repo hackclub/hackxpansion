@@ -99,11 +99,13 @@ pub async fn ui_core_task(display_peris: DisplayPeris) {
     };
     defmt::info!("ui_core: boot complete, app picker ready");
 
+    let mut screen = ScreenState::default();
     loop {
         let app = drive_ui_until(
             &window,
             &mut disp,
             &frame_display,
+            &mut screen,
             pick_app(&mut registry, &app_picker),
         )
         .await;
@@ -113,6 +115,7 @@ pub async fn ui_core_task(display_peris: DisplayPeris) {
             &window,
             &mut disp,
             &frame_display,
+            &mut screen,
             Loader::run_app(app, &mut registry),
         )
         .await;
@@ -120,27 +123,30 @@ pub async fn ui_core_task(display_peris: DisplayPeris) {
     }
 }
 
+/// What the display currently shows. Kept across apps: an app that used
+/// direct video leaves its last frame on screen and in the shared buffer, and
+/// the UI shown after it has to know that to draw itself in full.
+#[derive(Default)]
+struct ScreenState {
+    /// Token of the direct-video frame last sent to the display.
+    direct_frame_token: u64,
+    /// Whether the display shows direct video rather than the Slint UI.
+    direct_frame_active: bool,
+}
+
 async fn drive_ui_until<F>(
     window: &MinimalSoftwareWindow,
     lcd: &mut Lcd,
     frame_display: &video::Rgb565FrameDisplay,
+    screen: &mut ScreenState,
     future: F,
 ) -> F::Output
 where
     F: Future,
 {
     let ui_future = async {
-        let mut direct_frame_token = 0;
-        let mut direct_frame_active = false;
         loop {
-            render_ui(
-                window,
-                lcd,
-                frame_display,
-                &mut direct_frame_token,
-                &mut direct_frame_active,
-            )
-            .await;
+            render_ui(window, lcd, frame_display, screen).await;
             wait_for_next_ui_tick(window).await;
         }
     };
@@ -158,37 +164,47 @@ async fn render_ui(
     window: &MinimalSoftwareWindow,
     lcd: &mut Lcd,
     frame_display: &video::Rgb565FrameDisplay,
-    direct_frame_token: &mut u64,
-    direct_frame_active: &mut bool,
+    screen: &mut ScreenState,
 ) {
     if let Some(frame) = frame_display.active_frame() {
         let token = frame.token();
-        if token != *direct_frame_token {
-            render_direct_frame(lcd, &frame, !*direct_frame_active).await;
+        if token != screen.direct_frame_token {
+            render_direct_frame(lcd, &frame, !screen.direct_frame_active).await;
             // A revision presented during the transfer has a newer token and
             // is sent on the next tick.
-            *direct_frame_token = token;
+            screen.direct_frame_token = token;
         }
-        *direct_frame_active = true;
+        screen.direct_frame_active = true;
         return;
     }
 
-    if *direct_frame_active {
+    // Direct video just ended. The app drew over the shared buffer, so what
+    // Slint last rendered there is gone, and the display still shows the
+    // app's last frame: the whole UI has to be drawn and sent again, not
+    // only the parts Slint thinks changed.
+    let full_repaint = core::mem::take(&mut screen.direct_frame_active);
+    screen.direct_frame_token = 0;
+    if full_repaint {
         window.request_redraw();
     }
-    *direct_frame_active = false;
-    *direct_frame_token = 0;
     slint::platform::update_timers_and_animations();
 
     // Render into the buffer and note which rows changed.
     let mut dirty_rows: Vec<(u16, u16)> = Vec::new();
     window.draw_if_needed(|renderer| {
+        if full_repaint {
+            // A new buffer is always rendered in full.
+            renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
+        }
         frame_display.with_buffer_mut(|display_buffer| {
             let dirty_region = renderer.render(display_buffer, display::WIDTH as usize);
             for (origin, size) in dirty_region.iter() {
                 dirty_rows.push((origin.y as u16, size.height as u16));
             }
         });
+        if full_repaint {
+            renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+        }
     });
     if dirty_rows.is_empty() {
         return;
