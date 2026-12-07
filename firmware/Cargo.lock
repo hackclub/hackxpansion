@@ -6985,7 +6985,7 @@ dependencies = [
 
 [[package]]
 name = "xpanse-api"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "defmt 1.1.1",
  "embassy-futures",
