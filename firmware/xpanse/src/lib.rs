@@ -5,7 +5,6 @@ pub mod adc;
 pub mod adc_mapping;
 mod app_picker;
 pub mod backlight;
-pub mod bus;
 pub mod core_app;
 pub mod core_driver;
 pub mod display;
