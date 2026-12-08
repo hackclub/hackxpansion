@@ -4,7 +4,7 @@ use xpanse_api::{
     bus::allocator::BusAllocator,
     driver::{Driver, DriverError, DriverMeta},
     gpio_bank::{BankPins, GpioBank},
-    interfaces::buttons::{A, B, Down, Left, Right, Up, X, Y, aliased_pin_buttons},
+    interfaces::buttons::{Down, Left, Right, Up, pin_button},
     metadata::{ModuleDetectResistor, ModuleID, ModuleSlot},
     registry::Registry,
 };
@@ -25,28 +25,31 @@ impl<G: BankPins> Driver<G> for FourButtonDriver {
         registry: &mut Registry,
         bus_allocator: &mut BusAllocator,
     ) -> Result<(), DriverError> {
-        let button_a_pin = gpio_bank.gpio1;
-        let button_b_pin = gpio_bank.gpio0;
-        let button_x_pin = gpio_bank.gpio2;
-        let button_y_pin = gpio_bank.gpio3;
+        let button_down_pin = gpio_bank.gpio1;
+        let button_right_pin = gpio_bank.gpio0;
+        let button_left_pin = gpio_bank.gpio2;
+        let button_up_pin = gpio_bank.gpio3;
 
-        let (button_a, button_down) = aliased_pin_buttons::<A, Down>(button_a_pin.into());
-        let (button_b, button_right) = aliased_pin_buttons::<B, Right>(button_b_pin.into());
-        let (button_x, button_left) = aliased_pin_buttons::<X, Left>(button_x_pin.into());
-        let (button_y, button_up) = aliased_pin_buttons::<Y, Up>(button_y_pin.into());
-
-        registry
-            .register_groups(
-                slot,
-                FourButtonDriver::ID,
-                (
-                    (button_a, button_down),
-                    (button_b, button_right),
-                    (button_x, button_left),
-                    (button_y, button_up),
-                ),
-            )
-            .map_err(|_| DriverError::InitFailed)?;
+        registry.register(
+            slot,
+            FourButtonDriver::ID,
+            pin_button::<Down>(button_down_pin.into()),
+        );
+        registry.register(
+            slot,
+            FourButtonDriver::ID,
+            pin_button::<Right>(button_right_pin.into()),
+        );
+        registry.register(
+            slot,
+            FourButtonDriver::ID,
+            pin_button::<Left>(button_left_pin.into()),
+        );
+        registry.register(
+            slot,
+            FourButtonDriver::ID,
+            pin_button::<Up>(button_up_pin.into()),
+        );
 
         let _ = bus_allocator;
 
