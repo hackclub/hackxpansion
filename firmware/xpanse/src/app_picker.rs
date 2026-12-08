@@ -2,11 +2,12 @@ extern crate alloc;
 
 use alloc::{boxed::Box, rc::Rc, vec::Vec};
 
-use embassy_futures::select::{Either5, select5};
+use embassy_futures::select::{Either6, select6};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
 use embassy_time::{Duration, with_timeout};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use xpanse_api::interfaces::backlight;
+use xpanse_api::interfaces::buttons::Right;
 use xpanse_api::{
     interfaces::buttons::{A, B, Button, ButtonRole, Down, Up},
     loader::AppLoader,
@@ -31,10 +32,7 @@ static APP_PICKER_INPUT: Channel<CriticalSectionRawMutex, AppPickerInput, 8> = C
 #[derive(Clone, Copy)]
 enum AppPickerInput {
     Up,
-    Down,
-    Left,
-    Right,
-    Cycle,
+    CycleDown,
     Select,
 }
 
@@ -43,15 +41,7 @@ pub fn up() -> bool {
 }
 
 pub fn down() -> bool {
-    send_app_picker_input(AppPickerInput::Down)
-}
-
-pub fn left() -> bool {
-    send_app_picker_input(AppPickerInput::Left)
-}
-
-pub fn right() -> bool {
-    send_app_picker_input(AppPickerInput::Right)
+    send_app_picker_input(AppPickerInput::CycleDown)
 }
 
 pub fn select() -> bool {
@@ -90,7 +80,7 @@ pub(crate) async fn pick_app(
             let input = next_input_saving_power(&mut buttons).await;
 
             match input {
-                AppPickerInput::Up | AppPickerInput::Left => {
+                AppPickerInput::Up => {
                     move_picker_selection(
                         &mut selected_index,
                         app_count,
@@ -98,7 +88,7 @@ pub(crate) async fn pick_app(
                     );
                     set_picker_selected_index(app_picker, selected_index);
                 }
-                AppPickerInput::Down | AppPickerInput::Right | AppPickerInput::Cycle => {
+                AppPickerInput::CycleDown => {
                     move_picker_selection(&mut selected_index, app_count, SelectionDirection::Next);
                     set_picker_selected_index(app_picker, selected_index);
                 }
@@ -166,16 +156,20 @@ struct PickerButtons {
     cycle: PickerButton<B>,
     up: PickerButton<Up>,
     down: PickerButton<Down>,
+    right: PickerButton<Right>,
 }
 
 impl PickerButtons {
     fn take(registry: &mut Registry) -> Self {
-        if let Some((select, cycle, up, down)) = registry.take_resource_set::<PickerControls>() {
+        if let Some((select, cycle, up, down, right)) =
+            registry.take_resource_set::<PickerControls>()
+        {
             return Self {
                 select: Some(select),
                 cycle: Some(cycle),
                 up: Some(up),
                 down: Some(down),
+                right: Some(right),
             };
         }
 
@@ -184,6 +178,7 @@ impl PickerButtons {
             cycle: registry.take_resource(),
             up: registry.take_resource(),
             down: registry.take_resource(),
+            right: registry.take_resource(),
         }
     }
 
@@ -200,23 +195,28 @@ impl PickerButtons {
         if let Some(down) = self.down {
             registry.return_resource(down);
         }
+        if let Some(right) = self.right {
+            registry.return_resource(right);
+        }
     }
 
     async fn next_input(&mut self) -> AppPickerInput {
-        match select5(
+        match select6(
             wait_for_picker_button(self.select.as_mut(), AppPickerInput::Select),
-            wait_for_picker_button(self.cycle.as_mut(), AppPickerInput::Cycle),
+            wait_for_picker_button(self.cycle.as_mut(), AppPickerInput::CycleDown),
             wait_for_picker_button(self.up.as_mut(), AppPickerInput::Up),
-            wait_for_picker_button(self.down.as_mut(), AppPickerInput::Down),
+            wait_for_picker_button(self.down.as_mut(), AppPickerInput::CycleDown),
+            wait_for_picker_button(self.right.as_mut(), AppPickerInput::Select),
             APP_PICKER_INPUT.receive(),
         )
         .await
         {
-            Either5::First(input)
-            | Either5::Second(input)
-            | Either5::Third(input)
-            | Either5::Fourth(input)
-            | Either5::Fifth(input) => input,
+            Either6::First(input)
+            | Either6::Second(input)
+            | Either6::Third(input)
+            | Either6::Fourth(input)
+            | Either6::Fifth(input)
+            | Either6::Sixth(input) => input,
         }
     }
 }
@@ -227,6 +227,7 @@ type PickerControls = (
     Box<dyn Button<B>>,
     Box<dyn Button<Up>>,
     Box<dyn Button<Down>>,
+    Box<dyn Button<Right>>,
 );
 
 async fn wait_for_picker_button<R: ButtonRole>(

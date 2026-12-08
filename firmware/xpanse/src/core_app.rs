@@ -21,7 +21,7 @@ use static_cell::{ConstStaticCell, StaticCell};
 use xpanse_api::interfaces::video;
 use xpanse_api::loader::AppLoader;
 
-pub use crate::app_picker::{down, left, right, select, up};
+pub use crate::app_picker::{down, select, up};
 
 static DRIVER_BUFFER: StaticCell<[u8; 512]> = StaticCell::new();
 static DISPLAY_BUFFER: ConstStaticCell<
