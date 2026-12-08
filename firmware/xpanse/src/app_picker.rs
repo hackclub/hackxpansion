@@ -17,9 +17,9 @@ slint::include_modules!();
 use crate::{Loader, power};
 
 /// How long the picker waits without input before slowing the system down.
-const IDLE_TIMEOUT: Duration = Duration::from_secs(1);
+const IDLE_TIMEOUT: Duration = Duration::from_secs(21);
 /// How long the picker waits without input before dimming the screen.
-const DIM_TIMEOUT: Duration = Duration::from_secs(30);
+const DIM_TIMEOUT: Duration = Duration::from_secs(20);
 /// Brightness while dimmed. Never brighter than the level set before.
 const DIM_BRIGHTNESS: u8 = 30;
 /// Fade time when dimming, and when brightening again on input.
