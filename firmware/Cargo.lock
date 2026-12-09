@@ -5987,14 +5987,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "test-driver"
-version = "0.1.0"
-dependencies = [
- "ti-adc-expander",
- "xpanse-api",
-]
-
-[[package]]
 name = "text-size"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7347,7 +7339,7 @@ dependencies = [
 
 [[package]]
 name = "xpanse-api"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "defmt 1.2.0",
  "embassy-futures",
@@ -7388,7 +7380,6 @@ dependencies = [
  "qwertyxpansion-driver",
  "sensexpansion-driver",
  "snake-game",
- "test-driver",
  "two-button-driver",
  "wardriving-driver",
  "xpanse-api",

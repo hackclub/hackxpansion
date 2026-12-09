@@ -4,7 +4,6 @@ members = [
   "xpanse",
   "xpanse-api",
   "xpanse-loader",
-  "drivers/test-driver",
   "apps/button-logger",
   "apps/neon-beat",
 ]
@@ -104,7 +103,6 @@ embedded-sdmmc = "0.10.0"
 pio = "0.4"
 
 # Drivers
-test-driver = { path = "./drivers/test-driver/" }
 two-button-driver = { path = "./drivers/two-button-driver/" }
 four-button-driver = { path = "./drivers/four-button-driver/" }
 wardriving-driver = "0.1.1"

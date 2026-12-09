@@ -67,23 +67,6 @@ async fn load_driver<G: BankPins>(
                 }
             }
         }
-        Some(id) if id == test_driver::TestDriver::ID => {
-            match test_driver::TestDriver::create(bank, slot, registry, bus).await {
-                Ok(()) => defmt::info!("Test driver initialized in {:?}", slot),
-                Err(error) => {
-                    defmt::error!("Test driver init failed in {:?}: {:?}", slot, error)
-                }
-            }
-        }
-        Some(id) if id == test_driver::spi_adc::SpiAdcDriver::ID => {
-            match test_driver::spi_adc::SpiAdcDriver::create(bank, slot, registry, bus).await {
-                Ok(()) => defmt::info!("SPI ADC driver initialized in {:?}", slot),
-                Err(error) => {
-                    defmt::error!("SPI ADC driver init failed in {:?}: {:?}", slot, error)
-                }
-            }
-        }
-
         Some(id) if id == wardriving_driver::WarDrivingDriver::ID => {
             match wardriving_driver::WarDrivingDriver::create(bank, slot, registry, bus).await {
                 Ok(()) => defmt::info!("WarDriving driver initialized in {:?}", slot),
@@ -92,7 +75,6 @@ async fn load_driver<G: BankPins>(
                 }
             }
         }
-
         Some(id) if id == pn532_driver::Pn532Driver::ID => {
             match pn532_driver::Pn532Driver::create(bank, slot, registry, bus).await {
                 Ok(()) => defmt::info!("PN532 driver initialized in {:?}", slot),
@@ -101,7 +83,6 @@ async fn load_driver<G: BankPins>(
                 }
             }
         }
-
         Some(id) if id == keebxpansion::KeebDriver::ID => {
             match keebxpansion::KeebDriver::create(bank, slot, registry, bus).await {
                 Ok(()) => defmt::info!("Keeb driver initialized in {:?}", slot),
