@@ -91,28 +91,16 @@ impl<G: BankPins> Driver<G> for SpiAdcDriver {
             .map_err(|_| DriverError::InitFailed)?;
 
         let adc = adc
-            .configure_ch0_as_analog()
-            .await
-            .map_err(|_| DriverError::InitFailed)?
-            .configure_ch1_as_analog()
-            .await
-            .map_err(|_| DriverError::InitFailed)?
-            .configure_ch2_as_analog()
-            .await
-            .map_err(|_| DriverError::InitFailed)?
-            .configure_ch3_as_analog()
-            .await
-            .map_err(|_| DriverError::InitFailed)?
-            .configure_ch4_as_analog()
-            .await
-            .map_err(|_| DriverError::InitFailed)?
-            .configure_ch5_as_analog()
-            .await
-            .map_err(|_| DriverError::InitFailed)?
-            .configure_ch6_as_analog()
-            .await
-            .map_err(|_| DriverError::InitFailed)?
-            .configure_ch7_as_analog()
+            .configure()
+            .ch0_as_analog()
+            .ch1_as_analog()
+            .ch2_as_analog()
+            .ch3_as_analog()
+            .ch4_as_analog()
+            .ch5_as_analog()
+            .ch6_as_analog()
+            .ch7_as_analog()
+            .apply()
             .await
             .map_err(|_| DriverError::InitFailed)?;
 

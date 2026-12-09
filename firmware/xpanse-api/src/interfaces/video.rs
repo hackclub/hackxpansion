@@ -12,7 +12,11 @@ use core::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
-use embassy_sync::blocking_mutex::{CriticalSectionMutex, ThreadModeMutex};
+use embassy_sync::blocking_mutex::{CriticalSectionMutex, Mutex};
+use mutex::raw_impls::single_core_thread_mode::ThreadModeRawMutex;
+
+/// Mutex that may only be locked from thread mode (not from interrupts).
+type ThreadModeMutex<T> = Mutex<ThreadModeRawMutex, T>;
 
 pub use slint::platform::software_renderer::Rgb565Pixel;
 

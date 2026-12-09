@@ -16,6 +16,7 @@ embassy-futures = { workspace = true }
 embassy-rp = { workspace = true }
 embassy-time = { workspace = true }
 embassy-sync = { workspace = true }
+mutex = { workspace = true }
 embedded-hal = { workspace = true }
 embedded-hal-async = { workspace = true }
 embedded-hal-bus = { workspace = true }

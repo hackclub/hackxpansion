@@ -32,28 +32,16 @@ pub async fn init_adc<'a>(
         .await
         .map_err(InitError::I2c)?;
 
-    adc.configure_ch0_as_analog()
-        .await
-        .map_err(InitError::I2c)?
-        .configure_ch1_as_analog()
-        .await
-        .map_err(InitError::I2c)?
-        .configure_ch2_as_analog()
-        .await
-        .map_err(InitError::I2c)?
-        .configure_ch3_as_analog()
-        .await
-        .map_err(InitError::I2c)?
-        .configure_ch4_as_analog()
-        .await
-        .map_err(InitError::I2c)?
-        .configure_ch5_as_analog()
-        .await
-        .map_err(InitError::I2c)?
-        .configure_ch6_as_analog()
-        .await
-        .map_err(InitError::I2c)?
-        .configure_ch7_as_analog()
+    adc.configure()
+        .ch0_as_analog()
+        .ch1_as_analog()
+        .ch2_as_analog()
+        .ch3_as_analog()
+        .ch4_as_analog()
+        .ch5_as_analog()
+        .ch6_as_analog()
+        .ch7_as_analog()
+        .apply()
         .await
         .map_err(InitError::I2c)
 }

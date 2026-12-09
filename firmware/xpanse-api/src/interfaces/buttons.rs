@@ -62,7 +62,8 @@ struct SharedButton<R: ButtonRole> {
 
 impl<R: ButtonRole> SharedButton<R> {
     fn is_low(&self) -> bool {
-        self.pin.lock(Input::is_low)
+        self.pin
+            .lock(|pin: &mut Input<'static>| Input::is_low(&*pin))
     }
 }
 
